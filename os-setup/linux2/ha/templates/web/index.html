@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS-Setup WEB/WAS HA 확인</title>
+<style>
+  :root { --ink:#1f2a37; --muted:#6b7686; --line:#d6dde6; --blue:#2e74b5; --ok:#2e8b57; --bad:#c0392b; --bg:#f4f6f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial,"Malgun Gothic",sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:1080px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; font-size:13px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:bold; color:#fff; }
+  .ok { background:var(--ok); } .bad { background:var(--bad); } .wait { background:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:normal; }
+  button { border:1px solid var(--blue); background:#fff; color:var(--blue); border-radius:6px; padding:6px 10px; cursor:pointer; font-size:12px; }
+  button.primary { background:var(--blue); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .dist span { display:inline-block; margin-right:8px; }
+  code { background:#eef2f7; padding:1px 5px; border-radius:4px; }
+  .warn { color:var(--bad); font-weight:bold; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OS-Setup WEB/WAS HA 동작 확인</h1>
+  <p class="sub">WEB(nginx) 3대 + WAS(tomcat) 3대 × 컨테이너 5개 · Vue.js 2 화면</p>
+
+  <noscript><p class="warn">JavaScript 가 꺼져 있습니다.</p></noscript>
+  <p id="novue" class="warn" style="display:none">
+    Vue.js 2 (/static/vue/vue.min.js) 를 불러오지 못했습니다. install_vue.sh 설치 결과를 확인하세요.
+  </p>
+
+  <div id="app" v-cloak>
+    <div class="card">
+      <div class="row">
+        <b>이 화면을 응답한 WEB</b>
+        <span class="pill" :class="web.host ? 'ok' : 'wait'">{{ web.host || '확인 중' }}</span>
+        <span>{{ web.addr }}</span>
+        <span style="color:var(--muted)">· Vue {{ vueVersion }}</span>
+      </div>
+      <p class="sub" style="margin:8px 0 0">VIP 로 접속 중이면 WEB 노드 1대를 중지했을 때 이 값이 다른 노드로 바뀌면 WEB HA 정상입니다.</p>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <b>WAS 컨테이너별 확인</b>
+        <div class="row">
+          <button class="primary" @click="runAll" :disabled="busy">전체 9회씩 호출</button>
+          <button @click="resetAll" :disabled="busy">세션 초기화</button>
+        </div>
+      </div>
+      <table style="margin-top:12px">
+        <thead>
+          <tr><th>서비스</th><th>상태</th><th>마지막 응답</th><th>VM 별 응답 분포</th><th>세션 카운터</th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="s in services" :key="s.name">
+            <td><a :href="'/' + s.name + '/'"><code>/{{ s.name }}/</code></a><br><span class="sub">{{ s.instance }}</span></td>
+            <td><span class="pill" :class="s.state">{{ stateLabel(s.state) }}</span></td>
+            <td>{{ s.last ? (s.last.node + ' · ' + s.last.host + ':' + s.last.port) : '-' }}</td>
+            <td class="dist">
+              <span v-for="(n, vm) in s.dist" :key="vm">{{ vm }}: <b>{{ n }}</b></span>
+              <span v-if="!Object.keys(s.dist).length">-</span>
+            </td>
+            <td>
+              <span v-if="s.counts.length">{{ s.counts.join(' → ') }}</span>
+              <span v-else>-</span>
+              <div v-if="s.counts.length > 1" :class="s.continuous ? '' : 'warn'">
+                {{ s.continuous ? '세션 유지됨' : '세션 끊김' }}
+              </div>
+            </td>
+            <td><button @click="run(s, 9)" :disabled="busy">9회</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="sub" style="margin:12px 0 0">
+        정상 기준: <b>VM1·VM2·VM3</b> 가 고르게 응답하고(분산), 세션 카운터가 1부터 끊김 없이 증가(세션 복제).
+        WAS 1대를 중지해도 나머지 2대로 계속 응답하면 WAS HA 정상입니다.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script src="/static/vue/vue.min.js"></script>
+<script>
+(function () {
+  if (typeof Vue === 'undefined') { document.getElementById('novue').style.display = 'block'; return; }
+  var SERVICES = @@SERVICES_JSON@@;
+
+  new Vue({
+    el: '#app',
+    data: {
+      vueVersion: Vue.version,
+      web: { host: '', addr: '' },
+      busy: false,
+      services: SERVICES.map(function (s) {
+        return { name: s.name, instance: s.instance, state: 'wait', last: null, dist: {}, counts: [], continuous: true };
+      })
+    },
+    mounted: function () {
+      var self = this;
+      fetch('/ha-web-node', { cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (d) { self.web = d; }).catch(function () { self.web = { host: '응답 없음', addr: '' }; });
+      this.services.forEach(function (s) { self.run(s, 1); });
+    },
+    methods: {
+      stateLabel: function (st) { return st === 'ok' ? '정상' : (st === 'bad' ? '실패' : '대기'); },
+      call: function (s) {
+        return fetch('/' + s.name + '/api/info.jsp', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); });
+      },
+      run: function (s, times) {
+        var self = this, i = 0;
+        s.dist = {}; s.counts = []; s.continuous = true;
+        self.busy = true;
+        function next() {
+          if (i++ >= times) { self.busy = false; return Promise.resolve(); }
+          return self.call(s).then(function (d) {
+            s.state = 'ok'; s.last = d;
+            self.$set(s.dist, d.node, (s.dist[d.node] || 0) + 1);
+            if (s.counts.length && d.count !== s.counts[s.counts.length - 1] + 1) { s.continuous = false; }
+            s.counts.push(d.count);
+            return next();
+          }).catch(function () { s.state = 'bad'; self.busy = false; });
+        }
+        return next();
+      },
+      runAll: function () {
+        var self = this;
+        this.services.reduce(function (p, s) { return p.then(function () { return self.run(s, 9); }); }, Promise.resolve());
+      },
+      resetAll: function () {
+        // JSESSIONID 는 HttpOnly 쿠키라 화면에서 지울 수 없으므로 서버에서 세션을 무효화한다
+        var self = this;
+        self.busy = true;
+        Promise.all(this.services.map(function (s) {
+          s.counts = []; s.dist = {}; s.continuous = true;
+          return fetch('/' + s.name + '/api/reset.jsp', { credentials: 'same-origin', cache: 'no-store' }).catch(function () {});
+        })).then(function () { self.busy = false; });
+      }
+    }
+  });
+})();
+</script>
+<style>[v-cloak]{display:none}</style>
+</body>
+</html>

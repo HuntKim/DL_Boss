@@ -5,3 +5,6 @@
 # 아래 패턴으로 제외한다.
 os-setup/linux/config/os_env/*.env
 os-setup/windows/config/os_env/*.ps1
+# os-setup/linux2 - 호스트별 실제 값(초기 비밀번호), 사이트별 IP/VIP 설정
+os-setup/linux2/config/os_env/*.env
+os-setup/linux2/config/ha/web_was_ha.local.env

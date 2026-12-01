@@ -1,0 +1,24 @@
+# =====================================================================
+# [Linux SW 매핑 설정 파일 규칙]
+# =====================================================================
+# 1. 형식: 호스트명:SW종류_버전,SW종류_버전,... (콜론(:)과 콤마(,) 구분 준수)
+# 2. 호스트명: /etc/hostname 결과값과 일치해야 함
+# 3. SW 표기 규칙: 
+#    - Oracle JDK: oracle_jdk_버전_32b/64b(예: oracle_jdk_1.8.0_172_64b)
+#    - OpenJDK: openjdk_버전_32b/64b (예: openjdk_1.8.0.322_64b)
+#    - 기타 SW: sw명_버전_32b/64b (oracle client는 32b/64b 제외)
+#    - 패키지 : pkg_패키지명_32b/64b (예: pkg_apr_64b)
+# =====================================================================
+
+
+### WEB/WAS HA (VM1~VM3) - linux2
+#  - 설치 순서대로 적는다: JDK -> tomcat (JAVA 필요), nginx -> vue (nginx 문서 경로에 배치)
+#  - Oracle Client 는 둘 중 하나만 사용 (둘 다 /oracle 에 설치되므로 같이 쓰지 않음)
+#      설치형: oracle_client_19.3.0.0  -> install_oracle.sh  (runInstaller 설치)
+#      복제형: oracle_clone_19.3.0.0   -> install_oracle2.sh (정상 서버 /oracle tar 복제)
+#  - 버전은 파일서버(${FILE_URL}/<sw>_<버전>/)에 올린 것과 맞춘다
+hawebwas01:oracle_jdk_1.8.0_212_64b,tomcat_9.0.98_64b,nginx_1.20.1_64b,vue_2.7.16,redis_6.2.22_64b,oracle_client_19.3.0.0
+hawebwas02:oracle_jdk_1.8.0_212_64b,tomcat_9.0.98_64b,nginx_1.20.1_64b,vue_2.7.16,redis_6.2.22_64b,oracle_client_19.3.0.0
+hawebwas03:oracle_jdk_1.8.0_212_64b,tomcat_9.0.98_64b,nginx_1.20.1_64b,vue_2.7.16,redis_6.2.22_64b,oracle_client_19.3.0.0
+# 복제형 예시:
+# hawebwas01:oracle_jdk_1.8.0_212_64b,tomcat_9.0.98_64b,nginx_1.20.1_64b,vue_2.7.16,redis_6.2.22_64b,oracle_clone_19.3.0.0

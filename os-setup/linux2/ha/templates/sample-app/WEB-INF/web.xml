@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OS-Setup HA 동작 확인용 샘플 앱 (컨테이너마다 같은 앱이 서비스명만 바뀌어 배포됨)
+  <distributable/> 이 있어야 톰캣 클러스터가 이 앱의 세션을 다른 노드로 복제한다.
+  실제 서비스 앱도 세션 복제가 필요하면 web.xml 에 <distributable/> 을 넣어야 하고,
+  세션에 넣는 객체는 java.io.Serializable 이어야 한다.
+-->
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd"
+         version="4.0">
+  <display-name>@@SERVICE@@ (OS-Setup HA sample)</display-name>
+  <distributable/>
+  <session-config>
+    <session-timeout>30</session-timeout>
+  </session-config>
+  <welcome-file-list>
+    <welcome-file>index.jsp</welcome-file>
+  </welcome-file-list>
+</web-app>
