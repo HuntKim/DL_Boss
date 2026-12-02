@@ -1,0 +1,7 @@
+# 이관 작업 산출물 중 커밋 금지 대상
+**/_secret/
+image-archive/
+image-archive.tgz
+data-backup/
+replicas-backup.txt
+*.sql
