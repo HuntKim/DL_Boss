@@ -63,8 +63,10 @@ function Check([string]$msg, [bool]$ok) {
     if ($ok) { $script:Pass++; Write-Log "[PASS] $msg" 'PASS' } else { $script:Fail++; Write-Log "[FAIL] $msg" 'FAIL' }
 }
 function Warn([string]$msg) { $script:Warn++; Write-Log "[WARN] $msg" 'WARN' }
-function Invoke-Appcmd([string]$argLine) {
-    $out = cmd /c "`"$appcmd`" $argLine 2>&1"
+# appcmd 실행: 인자를 배열로 넘겨 이름에 공백이 있어도 안전하게 (cmd /c 를 쓰지 않음)
+function Invoke-Appcmd([string[]]$cmdArgs) {
+    $ErrorActionPreference = 'Continue'   # appcmd 오류 출력 때문에 스크립트가 멈추지 않도록 (결과는 Code 로 판단)
+    $out = & $appcmd @cmdArgs 2>&1
     return @{ Code = $LASTEXITCODE; Out = ($out -join "`n") }
 }
 
@@ -218,7 +220,7 @@ if ($Phase -eq 'Prepare') {
 
     # --- 3. 적용 전 IIS 백업 (되돌리기용) ----------------------------------------
     $restoreName = "before_restore_$ts"
-    $r = Invoke-Appcmd "add backup $restoreName"
+    $r = Invoke-Appcmd @('add', 'backup', $restoreName)
     Write-Log "IIS 백업 생성: $restoreName  (되돌리기: appcmd restore backup $restoreName)" 'OK'
 
     # --- 4. IIS 설정 암호화 키 (선택) -------------------------------------------
@@ -274,20 +276,25 @@ if ($Phase -eq 'Prepare') {
                 # 같은 ID 를 쓰는 다른 이름의 사이트(새 서버의 Default Web Site 등) 정리
                 $id = $node.GetAttribute('SITE.ID')
                 $clash = Get-ChildItem IIS:\Sites | Where-Object { $_.Id -eq [int]$id -and $_.Name -ne $name }
-                foreach ($c in $clash) { Invoke-Appcmd "delete site `"$($c.Name)`"" | Out-Null; Write-Log "ID 충돌로 기존 사이트 삭제: $($c.Name) (id $id)" 'WARN' }
+                foreach ($c in $clash) { Invoke-Appcmd @('delete', 'site', $c.Name) | Out-Null; Write-Log "ID 충돌로 기존 사이트 삭제: $($c.Name) (id $id)" 'WARN' }
             }
-            if ($exists) { Invoke-Appcmd "delete $kind `"$name`"" | Out-Null; Write-Log "기존 $kind 교체: $name" }
+            if ($exists) { Invoke-Appcmd @('delete', $kind, $name) | Out-Null; Write-Log "기존 $kind 교체: $name" }
             $tmp = Join-Path $env:TEMP "iis_import_$kind.xml"
             [IO.File]::WriteAllText($tmp, "<?xml version=`"1.0`" encoding=`"UTF-8`"?>`r`n<appcmd>$($node.OuterXml)</appcmd>", (New-Object Text.UTF8Encoding($false)))
-            $r = cmd /c "`"$appcmd`" add $kind /in < `"$tmp`" 2>&1"
-            if ($LASTEXITCODE -ne 0) { Write-Log "$kind 가져오기 실패: $name - $($r -join ' ')" 'ERROR'; exit 1 }
+            $outF = "$tmp.out"; $errF = "$tmp.err"
+            $p = Start-Process -FilePath $appcmd -ArgumentList 'add', $kind, '/in' -RedirectStandardInput $tmp `
+                 -RedirectStandardOutput $outF -RedirectStandardError $errF -NoNewWindow -Wait -PassThru
+            if ($p.ExitCode -ne 0) {
+                Write-Log "$kind 가져오기 실패: $name - $(Get-Content $outF -Raw) $(Get-Content $errF -Raw)" 'ERROR'; exit 1
+            }
+            Remove-Item $outF, $errF -Force -ErrorAction SilentlyContinue
             Write-Log "$kind 가져오기: $name" 'OK'
             Remove-Item $tmp -Force
         }
     }
     Import-AppcmdObjects (Join-Path $BackupDir 'iis\apppools.xml') 'apppool'
     Import-AppcmdObjects (Join-Path $BackupDir 'iis\sites.xml') 'site'
-    foreach ($n in $summary.Sites) { Invoke-Appcmd "stop site `"$n`"" | Out-Null }
+    foreach ($n in $summary.Sites) { Invoke-Appcmd @('stop', 'site', $n) | Out-Null }
     Write-Log '사이트는 Cutover 까지 중지 상태로 둡니다.'
 
     # --- 8. 서버 수준 섹션 병합 (ARR 서버팜, 프록시, Rewrite, IP 제한, 사이트 기본값, 사이트별 location)
@@ -328,10 +335,10 @@ if ($Phase -eq 'Prepare') {
     }
     $ws = New-Object System.Xml.XmlWriterSettings; $ws.Encoding = New-Object Text.UTF8Encoding($false); $ws.Indent = $false
     $w = [System.Xml.XmlWriter]::Create($ahPath, $ws); $new.Save($w); $w.Close()
-    $chk = Invoke-Appcmd 'list config -section:webFarms'
+    $chk = Invoke-Appcmd @('list', 'config', '-section:webFarms')
     if ($chk.Code -ne 0) {
         Write-Log "applicationHost.config 검사 실패 - 되돌립니다: $($chk.Out)" 'ERROR'
-        Invoke-Appcmd "restore backup $restoreName" | Out-Null; exit 1
+        Invoke-Appcmd @('restore', 'backup', $restoreName) | Out-Null; exit 1
     }
     Write-Log 'ARR 서버팜 / 프록시 / Rewrite / 사이트별 설정 적용 완료' 'OK'
 

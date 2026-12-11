@@ -69,9 +69,18 @@ Copy-Item (Join-Path $env:windir 'System32\inetsrv\config') (Join-Path $dir 'iis
 Write-Log 'inetsrv\config 복사 (applicationHost.config, administration.config, redirection.config 등)'
 
 # appcmd XML: 2019 에서 "appcmd add ... /in" 으로 그대로 가져올 수 있는 형식
-# (PowerShell 파이프를 거치면 인코딩이 바뀔 수 있어 cmd 리다이렉트로 원본 그대로 저장)
-cmd /c "`"$appcmd`" list apppool /config /xml > `"$(Join-Path $dir 'iis\apppools.xml')`""
-cmd /c "`"$appcmd`" list site /config /xml > `"$(Join-Path $dir 'iis\sites.xml')`""
+# appcmd 출력을 바이트 그대로 파일에 저장 (cmd /c 따옴표 처리 문제를 피하려고 Start-Process 사용)
+function Export-AppcmdXml([string]$kind, [string]$file) {
+    $err = "$file.err"
+    $p = Start-Process -FilePath $appcmd -ArgumentList 'list', $kind, '/config', '/xml' `
+         -RedirectStandardOutput $file -RedirectStandardError $err -NoNewWindow -Wait -PassThru
+    if ($p.ExitCode -ne 0 -or -not (Test-Path $file) -or (Get-Item $file).Length -eq 0) {
+        Write-Log "appcmd list $kind 실패 (exit $($p.ExitCode)): $(Get-Content $err -Raw)" 'ERROR'; exit 1
+    }
+    Remove-Item $err -Force -ErrorAction SilentlyContinue
+}
+Export-AppcmdXml 'apppool' (Join-Path $dir 'iis\apppools.xml')
+Export-AppcmdXml 'site'    (Join-Path $dir 'iis\sites.xml')
 Write-Log 'appcmd 내보내기: apppools.xml, sites.xml'
 
 # 참고용: 주요 섹션을 사람이 읽기 쉬운 형태로
@@ -89,7 +98,9 @@ $sections = @(
 )
 foreach ($s in $sections) {
     $safe = ($s -replace '[/\.]', '_')
-    $out = cmd /c "`"$appcmd`" list config -section:$s 2>&1"
+    $ErrorActionPreference = 'Continue'   # 섹션이 없으면 appcmd 가 오류를 내므로 중단하지 않음
+    $out = & $appcmd list config "-section:$s" 2>&1
+    $ErrorActionPreference = 'Stop'
     Save-Text "reference\section_$safe.txt" $out
 }
 Write-Log '주요 섹션 참고본 저장 (reference\section_*.txt)'
