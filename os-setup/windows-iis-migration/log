@@ -14,3 +14,67 @@
 2026-12-12 03:12:00 112.106.188.163 GET /partner/js/rum/rum.js - 7777 - 172.21.0.136 Mozilla/5.0+(Linux;+Android+16;+SM-F741N+Build/BP4A.251205.006;+wv)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Version/4.0+Chrome/158.0.8127.92+Mobile+Safari/537.36+KAKAOTALK/26.10.2+(INAPP) https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 200 0 0 1025 1009 9058
 2026-12-12 03:12:00 112.106.188.163 GET /partner/js/rum/rum.base.umd.min.js - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 200 0 995 0 962 94669
 
+IPAddress       SkipAsSource
+---------       ------------
+112.106.188.114        False
+112.106.188.149         True
+112.106.188.163         True
+112.106.188.21          True
+112.106.188.45          True
+
+
+10.227.30.111:8209  연결=True  출발지=112.106.188.21
+10.227.30.112:8209  연결=True  출발지=112.106.188.21
+
+[Sat Dec 12 12:15:21.838 2026] [10004:11180] [debug] handle_notify_event::jk_isapi_plugin.c (2012): [/partner/identity/anonymous/error_500.jsp
+] is a servlet url - should redirect to lbworker
+[Sat Dec 12 12:15:21.823 2026] [10004:9996] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:/
+partner/identity/anonymous/error_500.jsp
+[Sat Dec 12 12:15:21.838 2026] [10004:8280] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:/
+partner/identity/anonymous/error_500.jsp
+[Sat Dec 12 12:15:21.838 2026] [10004:11180] [debug] handle_notify_event::jk_isapi_plugin.c (2050): fowarding escaped URI [/partner/identity/a
+nonymous/error_500.jsp]
+[Sat Dec 12 12:15:21.838 2026] [10004:7644] [debug] handle_notify_event::jk_isapi_plugin.c (1995): check if [/partner/identity/anonymous/error
+_500.jsp] points to the web-inf directory
+[Sat Dec 12 12:15:21.885 2026] [10004:7644] [debug] handle_notify_event::jk_isapi_plugin.c (2012): [/partner/identity/anonymous/error_500.jsp]
+ is a servlet url - should redirect to lbworker
+[Sat Dec 12 12:15:21.885 2026] [10004:7644] [debug] handle_notify_event::jk_isapi_plugin.c (2050): fowarding escaped URI [/partner/identity/an
+onymous/error_500.jsp]
+[Sat Dec 12 12:15:21.885 2026] [10004:7644] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:/
+partner/identity/anonymous/error_500.jsp
+[Sat Dec 12 12:15:21.885 2026] [10004:11180] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:
+/partner/identity/anonymous/error_500.jsp
+[Sat Dec 12 12:15:21.885 2026] [10004:12164] [debug] handle_notify_event::jk_isapi_plugin.c (1995): check if [/partner/identity/anonymous/erro
+r_500.jsp] points to the web-inf directory
+[Sat Dec 12 12:15:21.901 2026] [10004:12164] [debug] handle_notify_event::jk_isapi_plugin.c (2012): [/partner/identity/anonymous/error_500.jsp
+] is a servlet url - should redirect to lbworker
+[Sat Dec 12 12:15:21.901 2026] [10004:11624] [debug] handle_notify_event::jk_isapi_plugin.c (1995): check if [/partner/identity/anonymous/erro
+r_500.jsp] points to the web-inf directory
+[Sat Dec 12 12:15:21.901 2026] [10004:10912] [debug] handle_notify_event::jk_isapi_plugin.c (1995): check if [/partner/identity/anonymous/erro
+r_500.jsp] points to the web-inf directory
+[Sat Dec 12 12:15:21.901 2026] [10004:10912] [debug] handle_notify_event::jk_isapi_plugin.c (2012): [/partner/identity/anonymous/error_500.jsp
+] is a servlet url - should redirect to lbworker
+[Sat Dec 12 12:15:21.901 2026] [10004:12164] [debug] handle_notify_event::jk_isapi_plugin.c (2050): fowarding escaped URI [/partner/identity/a
+nonymous/error_500.jsp]
+[Sat Dec 12 12:15:21.901 2026] [10004:11624] [debug] handle_notify_event::jk_isapi_plugin.c (2012): [/partner/identity/anonymous/error_500.jsp
+] is a servlet url - should redirect to lbworker
+[Sat Dec 12 12:15:21.901 2026] [10004:10912] [debug] handle_notify_event::jk_isapi_plugin.c (2050): fowarding escaped URI [/partner/identity/a
+nonymous/error_500.jsp]
+[Sat Dec 12 12:15:21.917 2026] [10004:10912] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:
+/partner/identity/anonymous/error_500.jsp
+[Sat Dec 12 12:15:21.917 2026] [10004:11624] [debug] handle_notify_event::jk_isapi_plugin.c (2050): fowarding escaped URI [/partner/identity/a
+nonymous/error_500.jsp]
+[Sat Dec 12 12:15:21.917 2026] [10004:11624] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:
+/partner/identity/anonymous/error_500.jsp
+[Sat Dec 12 12:15:21.917 2026] [10004:12164] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:
+/partner/identity/anonymous/error_500.jsp
+[Sat Dec 12 12:15:21.979 2026] [10004:11476] [debug] handle_notify_event::jk_isapi_plugin.c (1995): check if [/partner/identity/anonymous/erro
+r_500.jsp] points to the web-inf directory
+[Sat Dec 12 12:15:21.979 2026] [10004:11476] [debug] handle_notify_event::jk_isapi_plugin.c (2012): [/partner/identity/anonymous/error_500.jsp
+] is a servlet url - should redirect to lbworker
+[Sat Dec 12 12:15:21.979 2026] [10004:11476] [debug] handle_notify_event::jk_isapi_plugin.c (2050): fowarding escaped URI [/partner/identity/a
+nonymous/error_500.jsp]
+[Sat Dec 12 12:15:21.979 2026] [10004:11476] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:
+/partner/identity/anonymous/error_500.jsp
+
+TotalSeconds : 1.0380386
