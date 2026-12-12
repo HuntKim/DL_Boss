@@ -1,50 +1,28 @@
 # ==============================================================================
-# [4차] ISAPI(JBoss 전달) 미동작 수정 - 2019 서버 "관리자 PowerShell"에 붙여 넣기
-# 결과: C:\temp\isapi_fix.txt  -> git 의 log 파일에 붙여 주세요
+# [5차] jboss 가상 디렉터리 생성 + 실행 권한 + 자동 시작 - "관리자 PowerShell"에 붙여 넣기
+# 결과: C:\temp\jboss_fix.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\isapi_fix.txt -Force | Out-Null } catch {}
+try { Start-Transcript -Path C:\temp\jboss_fix.txt -Force | Out-Null } catch {}
 cd C:\Windows\System32\inetsrv
-$site = 'PARTNER_JBOSS'
-$dir  = 'D:\jboss_connectors'
 
-# ---------- 1. 사이트 자동 시작 (iisreset 후 사이트가 다시 꺼지는 문제) ----------
-.\appcmd.exe set site /site.name:"$site" /serverAutoStart:true
-.\appcmd.exe start site "$site"
+# 1. jboss 가상 디렉터리 (extension_uri=/jboss/isapi_redirect.dll)
+.\appcmd.exe add vdir /app.name:"PARTNER_JBOSS/" /path:/jboss /physicalPath:"D:\jboss_connectors"
 
-# ---------- 2. isapi_redirect 설정 확인 ----------
-"===== $dir 파일 목록 ====="
-Get-ChildItem $dir | Format-Table Name, Length, LastWriteTime -AutoSize
-"===== isapi_redirect.properties ====="
-Get-Content "$dir\isapi_redirect.properties"
-$ext = ((Get-Content "$dir\isapi_redirect.properties") -match '^\s*extension_uri\s*=') -replace '^\s*extension_uri\s*=\s*','' | Select-Object -First 1
-"extension_uri = $ext"
+# 2. jboss 경로에 실행 권한
+.\appcmd.exe set config "PARTNER_JBOSS/jboss" -section:system.webServer/handlers /accessPolicy:"Read, Script, Execute" /commit:apphost
 
-# ---------- 3. extension_uri 에 맞춰 실행 경로 구성 ----------
-#  /jakarta/isapi_redirect.dll  -> jakarta 가상 디렉터리 필요 + 실행 권한
-#  /isapi_redirect.dll          -> 사이트 루트(D:\jboss_connectors)에 실행 권한
-if ($ext -match '^/([^/]+)/isapi_redirect\.dll') {
-    $vd = $Matches[1]
-    if (-not ((.\appcmd.exe list vdir /app.name:"$site/") -match "/$vd")) {
-        .\appcmd.exe add vdir /app.name:"$site/" /path:"/$vd" /physicalPath:"$dir"
-    }
-    .\appcmd.exe set config "$site/$vd" -section:system.webServer/handlers /accessPolicy:"Read, Script, Execute" /commit:apphost
-} else {
-    .\appcmd.exe set config "$site" -section:system.webServer/handlers /accessPolicy:"Read, Script, Execute" /commit:apphost
-}
-"===== 가상 디렉터리 ====="
-.\appcmd.exe list vdir /app.name:"$site/"
-
-# ---------- 4. 재시작 후 확인 ----------
+# 3. 사이트 자동 시작 + 재시작
+.\appcmd.exe set site /site.name:"PARTNER_JBOSS" /serverAutoStart:true
 iisreset
 Start-Sleep -Seconds 5
-.\appcmd.exe list site "$site"
+.\appcmd.exe start site "PARTNER_JBOSS"
+
+# 4. 확인
+.\appcmd.exe list site "PARTNER_JBOSS"
+.\appcmd.exe list vdir /app.name:"PARTNER_JBOSS/"
+.\appcmd.exe list config "PARTNER_JBOSS/jboss" -section:system.webServer/handlers | Select-Object -First 2
 curl.exe -k -s -v -o NUL -H "Host: partner.samsungsemi.com" https://112.106.188.163:7777/partner/css/error.css 2>&1 | findstr /i "GET HTTP/1 Location Server"
 curl.exe -k -s -v -o NUL -H "Host: partner.samsungsemi.com" "https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true" 2>&1 | findstr /i "GET HTTP/1 Location Server"
-
-# ---------- 5. isapi_redirect 로그 마지막 30줄 ----------
-$log = ((Get-Content "$dir\isapi_redirect.properties") -match '^\s*log_file\s*=') -replace '^\s*log_file\s*=\s*','' | Select-Object -First 1
-"log_file = $log"
-if ($log -and (Test-Path $log)) { Get-Content $log -Tail 30 } else { "isapi 로그 파일 없음" }
 
 try { Stop-Transcript | Out-Null } catch {}
