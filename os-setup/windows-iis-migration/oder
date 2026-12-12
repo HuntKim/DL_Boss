@@ -1,24 +1,28 @@
 # ==============================================================================
-# [12차] 응답 지연(수~수십 초) 원인 확인 - JBoss 2대 중 연결 실패 노드 확인
-# 결과: C:\temp\slow_check.txt  -> git 의 log 파일에 붙여 주세요
+# [13차] 500 오류가 나는 URL 확인 (isapi 로그에 error_500.jsp 호출이 다수)
+# 결과: C:\temp\err500_urls.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\slow_check.txt -Force | Out-Null } catch {}
+try { Start-Transcript -Path C:\temp\err500_urls.txt -Force | Out-Null } catch {}
 
-# 1. 현재 출발지 IP / SkipAsSource
-Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | Sort-Object IPAddress | Format-Table IPAddress, SkipAsSource -AutoSize
+# 1. IIS 로그 버퍼 즉시 기록 후, 최근 3000줄의 상태코드 분포
+netsh http flush logbuffer | Out-Null
+$lf = Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC2 | Sort-Object LastWriteTime | Select-Object -Last 1
+$lines = Get-Content $lf.FullName -Tail 3000 | Where-Object { $_ -notmatch '^#' }
+"===== 상태코드 분포 (status substatus win32) ====="
+$lines | ForEach-Object { $f = $_ -split ' '; '{0} {1} {2}' -f $f[-6], $f[-5], $f[-4] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 15 Count, Name | Format-Table -AutoSize
 
-# 2. JBoss 2대 연결 (출발지 IP 함께 표시)
-foreach ($t in '10.227.30.111', '10.227.30.112') {
-    $r = Test-NetConnection -ComputerName $t -Port 8209 -WarningAction SilentlyContinue
-    "{0}:8209  연결={1}  출발지={2}" -f $t, $r.TcpTestSucceeded, $r.SourceAddress.IPAddress
+# 2. 500 응답 URL (시간 UTC, URL, 상태, 하위코드, win32, 소요ms) - 최근 30건
+"===== 500 응답 ====="
+$lines | Where-Object { ($_ -split ' ')[-6] -eq '500' } | Select-Object -Last 30 | ForEach-Object {
+    $f = $_ -split ' '; '{0} {1} {2}?{3}  {4}.{5} win32={6} {7}ms' -f $f[0], $f[1], $f[4], $f[5], $f[-6], $f[-5], $f[-4], $f[-1]
 }
 
-# 3. isapi 로그 - 최근 연결 실패/장애 전환 기록 (마지막 5만 줄 중)
-$log = 'D:\jboss_connectors\logs\isapi_redirect.log'
-Get-Content $log -Tail 50000 | Select-String 'failed|error|is in error state|recovering|failover' | Select-Object -Last 25
+# 3. error_500.jsp 로 돌려보내기 직전의 원래 요청 (Referer 기준)
+"===== error_500.jsp 요청의 Referer 상위 10 ====="
+$lines | Where-Object { $_ -match 'error_500\.jsp' } | ForEach-Object { ($_ -split ' ')[10] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 10 Count, Name | Format-Table -AutoSize
 
-# 4. 로그인 페이지 응답 시간
-Measure-Command { curl.exe -k -s -o NUL -H "Host: partner.samsungsemi.com" "https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true" } | Select-Object TotalSeconds
+# 4. isapi 로그 - debug 를 뺀 오류/경고만 최근 20건
+Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 100000 | Select-String '\[(error|warn|info)\]' | Select-Object -Last 20
 
 try { Stop-Transcript | Out-Null } catch {}
