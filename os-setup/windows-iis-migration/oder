@@ -1,33 +1,47 @@
 # ==============================================================================
-# [10차] JBoss(10.227.30.111/112:8209) 연결 경로 확인 - "관리자 PowerShell"
-# 결과: C:\temp\route_check.txt  -> git 의 log 파일에 붙여 주세요
+# [11차] 나가는 연결의 출발지 IP 를 112.106.188.114 로 맞추기
+#   AS-IS(2번)는 112.106.188.115 를 출발지로 JBoss(10.227.30.111/112:8209)에 접속하고,
+#   TO-BE(1번)는 112.106.188.21 이 출발지로 잡혀 JBoss 쪽에서 막히는 것으로 보임.
+#   -> 1번 서버의 Service NIC 에서 .114 만 출발지로 쓰고 나머지는 SkipAsSource 처리
+#   (수신 바인딩 .163:7777 등 들어오는 연결에는 영향 없음)
 # ==============================================================================
+
+# ---------- [참고] AS-IS(2번 서버)에서 먼저 실행해 비교 ----------
+#   Get-NetIPAddress -AddressFamily IPv4 | Sort-Object InterfaceAlias, IPAddress | Format-Table InterfaceAlias, IPAddress, SkipAsSource -AutoSize
+#   -> .115 만 SkipAsSource=False 이고 나머지가 True 이면 아래 조치가 같은 구성임
+
+# ---------- 아래는 TO-BE(1번 서버) "관리자 PowerShell"에서 실행 ----------
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\route_check.txt -Force | Out-Null } catch {}
+try { Start-Transcript -Path C:\temp\source_ip.txt -Force | Out-Null } catch {}
+$src = '112.106.188.114'
 
-# 1. AS-IS 라우팅 정보 (백업 폴더에 있으면 출력) - 백업 폴더 경로를 맞게 바꿔서 실행
-$bk = Get-ChildItem C:\, D:\ -Directory -Filter 'migration_backup' -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($bk) {
-    Get-ChildItem $bk.FullName -Recurse -Include route_print.txt, persistent_routes.reg, ipconfig_all.txt -ErrorAction SilentlyContinue | ForEach-Object {
-        "===== AS-IS: $($_.FullName) ====="
-        if ($_.Extension -eq '.reg') { Get-Content $_.FullName -Encoding Unicode } else { Get-Content $_.FullName -Encoding UTF8 }
-    }
-} else { "백업 폴더(migration_backup)를 찾지 못함 - AS-IS route print 캡처를 따로 올려 주세요" }
+"===== 변경 전 ====="
+Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | Sort-Object IPAddress | Format-Table IPAddress, SkipAsSource -AutoSize
 
-# 2. NIC 별 IP 와 "보내는 주소로 사용 안 함(SkipAsSource)" 설정
-#    Windows 는 나가는 연결에 기본 IP 하나를 출발지로 씀 -> JBoss 쪽 방화벽이 AS-IS 출발지 IP 만 허용하면 실패
-Get-NetIPAddress -AddressFamily IPv4 | Sort-Object InterfaceAlias, IPAddress | Format-Table InterfaceAlias, IPAddress, PrefixLength, SkipAsSource -AutoSize
-
-# 3. 출발지 IP 를 바꿔가며 JBoss AJP 포트 연결 시험 (어느 IP 로 나가야 되는지 확인)
-$targets = '10.227.30.111', '10.227.30.112'
-$srcs = Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | ForEach-Object { $_.IPAddress }
-foreach ($t in $targets) {
-    foreach ($s in $srcs) {
-        $out = curl.exe -s -m 5 --interface $s "telnet://${t}:8209" 2>&1
-        $code = $LASTEXITCODE
-        # 28 = 시간 초과(연결 안 됨), 0/52/56 등 = TCP 연결은 됨
-        "{0,-15} -> {1}:8209  {2}" -f $s, $t, $(if ($code -eq 28 -or $code -eq 7) { "연결 실패 (curl $code)" } else { "TCP 연결 OK (curl $code)" })
-    }
+# 1. 변경 전 JBoss 연결 시험 (.114 출발지로 되는지 먼저 확인)
+foreach ($t in '10.227.30.111', '10.227.30.112') {
+    curl.exe -s -m 5 --interface $src "telnet://${t}:8209" 2>&1 | Out-Null
+    "{0} -> {1}:8209  {2}" -f $src, $t, $(if ($LASTEXITCODE -in 7, 28) { "연결 실패 (curl $LASTEXITCODE) - JBoss 쪽 방화벽에 $src 허용 요청 필요" } else { "TCP 연결 OK (curl $LASTEXITCODE)" })
 }
+
+# 2. 출발지 IP 고정: .114 외 나머지는 SkipAsSource = True
+Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | Where-Object { $_.IPAddress -ne $src } | Set-NetIPAddress -SkipAsSource $true
+Set-NetIPAddress -IPAddress $src -SkipAsSource $false
+
+"===== 변경 후 (현재 / 재부팅 후 유지 설정) ====="
+Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | Sort-Object IPAddress | Format-Table IPAddress, SkipAsSource -AutoSize
+Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service -PolicyStore PersistentStore -ErrorAction SilentlyContinue | Sort-Object IPAddress | Format-Table IPAddress, SkipAsSource -AutoSize
+
+# 3. 출발지 지정 없이 JBoss 연결 (이제 .114 로 나가야 함)
+foreach ($t in '10.227.30.111', '10.227.30.112') {
+    $ok = Test-NetConnection -ComputerName $t -Port 8209 -WarningAction SilentlyContinue
+    "{0}:8209  연결={1}  출발지={2}" -f $t, $ok.TcpTestSucceeded, $ok.SourceAddress.IPAddress
+}
+
+# 4. 사이트 호출 확인
+iisreset
+Start-Sleep -Seconds 5
+curl.exe -k -s -v -o NUL -H "Host: partner.samsungsemi.com" "https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true" 2>&1 | findstr /i "GET HTTP/1 Location"
+Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 10
 
 try { Stop-Transcript | Out-Null } catch {}
