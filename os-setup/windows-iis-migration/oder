@@ -1,47 +1,41 @@
 # ==============================================================================
-# [14차] 302 0 2 (반복 리다이렉트)가 "지금도" 나는지 시간대별 확인 + JBoss 실제 응답코드
-#   관리자 PowerShell. 결과: C:\temp\chk14.txt -> git log 에 붙여 주세요
+# [15차] PARTNER_JBOSS 사이트에서 ISAPI(isapi_redirect) 미사용 설정 + 원복
+#   관리자 PowerShell. ※ 끄면 이 서버를 통한 JBoss 연결은 전부 중단됨 (정적 파일만 IIS 처리)
 # ==============================================================================
-New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\chk14.txt -Force | Out-Null } catch {}
-$ac = "$env:windir\system32\inetsrv\appcmd.exe"
+$ac  = "$env:windir\system32\inetsrv\appcmd.exe"
+$dll = 'D:\jboss_connectors\isapi_redirect.dll'
+$ts  = Get-Date -f yyyyMMddHHmmss
+Import-Module WebAdministration
 
-"===== 1. 현재 시각 / 사이트·가상디렉터리 상태 ====="
-"KST {0}   UTC {1}" -f (Get-Date -f 'HH:mm:ss'), ((Get-Date).ToUniversalTime().ToString('HH:mm:ss'))
-& $ac list site "PARTNER_JBOSS"
-& $ac list vdir /app.name:"PARTNER_JBOSS/"
-& $ac list apppool "PARTNER_JBOSS"
+# ---------- 0. 백업 (원복용) ----------
+& $ac add backup "isapi_off_$ts"
+Copy-Item D:\jboss_connectors\web.config "D:\jboss_connectors\web.config.isapi_off_$ts"
+"백업 이름: isapi_off_$ts"
 
-"===== 2. IIS 로그: 10분 단위(UTC) 상태코드 분포 ====="
-netsh http flush logbuffer | Out-Null
-$lf = Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC2 | Sort-Object LastWriteTime | Select-Object -Last 1
-"로그파일: $($lf.FullName)  수정시각: $($lf.LastWriteTime)"
-$lines = Get-Content $lf.FullName | Where-Object { $_ -notmatch '^#' }
-$lines | ForEach-Object { $f = $_ -split ' '; '{0}  {1} {2} {3}' -f $f[1].Substring(0,4), $f[-6], $f[-5], $f[-4] } |
-  Group-Object | Sort-Object Name | Select-Object -Last 40 Count, Name | Format-Table -AutoSize
+# ---------- 1. 현재 상태 ----------
+"--- 필터 (사이트에 적용되는 것) ---"
+Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter | Format-Table name, path, enabled -AutoSize
+"--- ISAPI/CGI 제한 ---"
+& $ac list config -section:system.webServer/security/isapiCgiRestriction
 
-"===== 3. 가장 최근 15줄 (시간 URL 상태 소요ms) ====="
-$lines | Select-Object -Last 15 | ForEach-Object { $f = $_ -split ' '; '{0} {1} {2} {3}.{4}.{5} {6}ms' -f $f[1], $f[3], $f[4], $f[-6], $f[-5], $f[-4], $f[-1] }
+# ---------- 2. 미사용 처리 ----------
+# 2-1) 사이트에서 isapi_redirect 필터 제거 (서버 수준 필터면 사이트 web.config 에 <remove> 로 들어감)
+Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter |
+  Where-Object { $_.path -like '*isapi_redirect*' } | ForEach-Object {
+    Remove-WebConfigurationProperty -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters -Name . -AtElement @{ name = $_.name }
+    "필터 제거: $($_.name)" }
+# 2-2) ISAPI/CGI 제한에서 dll 실행 불허
+& $ac set config -section:system.webServer/security/isapiCgiRestriction "/[path='$dll'].allowed:False" /commit:apphost
+iisreset
 
-"===== 4. 지금 직접 호출 (리다이렉트 따라가지 않음) ====="
-foreach ($u in '/partner/identity/anonymous/loginPage.do?_frameF=true', '/partner/css/components.css', '/partner/identity/anonymous/error_500.jsp') {
-  $r = curl.exe -k -s -o NUL -w "%{http_code} %{redirect_url} %{time_total}s" -H "Host: partner.samsungsemi.com" "https://112.106.188.163:7777$u"
-  "$u  ->  $r"
-}
+# ---------- 3. 확인 ----------
+Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter | Format-Table name, path -AutoSize
+& $ac list config -section:system.webServer/security/isapiCgiRestriction
 
-"===== 5. 오류페이지 설정 (어떤 상태코드를 error_500.jsp 로 보내는지) ====="
-& $ac list config "PARTNER_JBOSS" -section:system.webServer/httpErrors
-
-"===== 6. JBoss 가 실제로 돌려준 상태코드 (isapi 로그, 최근 20만줄) ====="
-$jk = Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 200000
-$jk | Select-String 'status = (\d{3})' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Group-Object | Sort-Object Count -Descending | Format-Table Count, Name -AutoSize
-"--- 500 응답 직전 요청 URI 최근 10건 ---"
-$last = ''
-$(foreach ($l in $jk) {
-  if ($l -match 'fowarding escaped URI \[(.+?)\]') { $last = $Matches[1] }
-  elseif ($l -match 'status = 5\d\d') { "{0}  <- {1}" -f $l.Substring(1,24), $last }
-}) | Select-Object -Last 10
-"--- error_500.jsp 분당 호출 수 ---"
-$jk | Select-String 'fowarding escaped URI \[/partner/identity/anonymous/error_500' | ForEach-Object { $_.Line.Substring(12,5) } | Group-Object | Select-Object -Last 15 Count, Name | Format-Table -AutoSize
-
-try { Stop-Transcript | Out-Null } catch {}
+# ==============================================================================
+# [원복] 다시 ISAPI 사용 - 위 백업 이름을 넣어서 실행
+# ==============================================================================
+# $bk = 'isapi_off_YYYYMMDDHHMMSS'
+# & "$env:windir\system32\inetsrv\appcmd.exe" restore backup $bk
+# Copy-Item "D:\jboss_connectors\web.config.$bk" D:\jboss_connectors\web.config -Force
+# iisreset
