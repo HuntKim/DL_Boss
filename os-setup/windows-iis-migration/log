@@ -264,3 +264,160 @@ PS C:\Windows\System32\inetsrv>
 
 
 
+# Extension uri definition
+extension_uri=/jboss/isapi_redirect.dll
+
+# Full path to the log file for the ISAPI Connector
+log_file=D:\jboss_connectors\logs\isapi_redirect.log
+
+# Log level (debug, info, warn, error or trace)
+log_level=debug
+
+# Full path to the workers.properties file
+worker_file=D:\jboss_connectors\workers.properties
+
+# Full path to the uriworkermap.properties file
+worker_mount_file=D:\jboss_connectors\uriworkermap.properties
+
+#Full path to the rewrite.properties file
+#rewrite_rule_file=D:\jboss_connectors\rewrite.properties
+===== D:\jboss_connectors 파일 목록 =====
+
+FullName                                            Length
+--------                                            ------
+D:\jboss_connectors\logs
+D:\jboss_connectors\partner
+D:\jboss_connectors\500.htm                         1160
+D:\jboss_connectors\isapi_redirect.dll              482816
+D:\jboss_connectors\isapi_redirect.properties       611
+D:\jboss_connectors\rewrite.properties              120
+D:\jboss_connectors\uriworkermap.properties         1485
+D:\jboss_connectors\web.config                      6788
+D:\jboss_connectors\workers.properties              1105
+D:\jboss_connectors\logs\isapi_redirect.log         444723558
+D:\jboss_connectors\partner\activeX
+D:\jboss_connectors\partner\css
+D:\jboss_connectors\partner\error
+D:\jboss_connectors\partner\external
+D:\jboss_connectors\partner\file
+D:\jboss_connectors\partner\font
+D:\jboss_connectors\partner\guide
+D:\jboss_connectors\partner\identity
+D:\jboss_connectors\partner\images
+D:\jboss_connectors\partner\jqGrid
+D:\jboss_connectors\partner\jquery
+D:\jboss_connectors\partner\jqueryui
+D:\jboss_connectors\partner\js
+D:\jboss_connectors\partner\jsp
+D:\jboss_connectors\partner\META-INF
+D:\jboss_connectors\partner\nsd
+D:\jboss_connectors\partner\popup
+D:\jboss_connectors\partner\sample
+D:\jboss_connectors\partner\index.html              192
+D:\jboss_connectors\partner\legal.html              9045
+D:\jboss_connectors\partner\privacyPolicy.html      29429
+D:\jboss_connectors\partner\privacyPolicyCheck.html 29511
+D:\jboss_connectors\partner\web.config              299
+D:\jboss_connectors\partner\welcome.html            355
+
+
+===== 현재 권한 =====
+D:\jboss_connectors BUILTIN\Administrators:(F)
+                    BUILTIN\Administrators:(I)(OI)(CI)(F)
+                    NT AUTHORITY\SYSTEM:(I)(OI)(CI)(F)
+                    CREATOR OWNER:(I)(OI)(CI)(IO)(F)
+                    BUILTIN\Users:(I)(OI)(CI)(RX)
+                    BUILTIN\Users:(I)(CI)(AD)
+                    BUILTIN\Users:(I)(CI)(WD)
+
+1 파일을 처리했으며 0 파일은 처리하지 못했습니다.
+2806 파일을 처리했으며 0 파일은 처리하지 못했습니다.
+2 파일을 처리했으며 0 파일은 처리하지 못했습니다.
+false
+ApplicationPoolIdentity
+
+DisplayName                                                        DisplayVersion
+-----------                                                        --------------
+Microsoft Visual C++ 2015-2022 Redistributable (x64) - 14.36.32532 14.36.32532.0
+Microsoft Visual C++ 2015-2022 Redistributable (x86) - 14.36.32532 14.36.32532.0
+Microsoft Visual C++ 2022 X64 Additional Runtime - 14.36.32532     14.36.32532
+Microsoft Visual C++ 2022 X64 Minimum Runtime - 14.36.32532        14.36.32532
+Microsoft Visual C++ 2022 X86 Additional Runtime - 14.36.32532     14.36.32532
+Microsoft Visual C++ 2022 X86 Minimum Runtime - 14.36.32532        14.36.32532
+
+
+
+중지하려고 합니다...
+인터넷 서비스를 성공적으로 중지했습니다.
+시작하려고 합니다...
+인터넷 서비스를 성공적으로 다시 시작했습니다.
+* ALPN: curl offers http/1.1
+* ALPN: server accepted http/1.1
+* using HTTP/1.x
+> GET /partner/identity/anonymous/loginPage.do?_frameF=true HTTP/1.1
+< HTTP/1.1 500 Internal Server Error
+< Server: Microsoft-IIS/10.0
+2026-12-12 01:12:46 112.106.188.163 GET /partner/css/error.css - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 835 1436
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/notFound_1.jsp 302 0 2 511 817 1110
+2026-12-12 01:12:46 112.106.188.163 GET /partner/images/resp/v1_logo_en_mo.png - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/159.0.0.0+Safari/537.36+Edg/159.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 924 907
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 945 1599
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 - 302 0 64 0 803 1394
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/152.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/ 302 0 2 453 1054 1069
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 511 910 1083
+2026-12-12 01:12:46 112.106.188.163 GET /partner/js/portalCommon.js - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 886 1558
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/144.0.0.0+Safari/537.36+Edg/144.0.0.0 https://dsnsrm.secbuy.com/ 302 0 2 453 875 1489
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://search.naver.com/ 302 0 2 453 888 1525
+log_file = D:\jboss_connectors\logs\isapi_redirect.log
+[Sat Dec 12 11:23:42.375 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/commMenu/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.375 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/approval/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.375 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/identity/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.375 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/company/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.375 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/message/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.375 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/vocUser/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.375 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/common/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/portal/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/manage/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/cyber/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/email/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/excel/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/code/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/wwps/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/role/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/link/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/voc/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/privacyPolicyCheck.html=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/*.properties=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/*.xlsx=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/*.pdf=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (978): Attempting to map context URI '/partner/*=lbworker' source 'uriworkermap'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] find_match::jk_uri_worker_map.c (991): Found a wildchar match '/partner/*=lbworker'
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] handle_notify_event::jk_isapi_plugin.c (1995): check if [/partner/images/ico_success_certificate.png] points to the web-inf directory
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] handle_notify_event::jk_isapi_plugin.c (2012): [/partner/images/ico_success_certificate.png] is a servlet url - should redirect to lbworker
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] handle_notify_event::jk_isapi_plugin.c (2050): fowarding escaped URI [/partner/images/ico_success_certificate.png]
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] handle_notify_event::jk_isapi_plugin.c (2123): forwarding to : /jboss/isapi_redirect.dll
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:/partner/images/ico_success_certificate.png
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] handle_notify_event::jk_isapi_plugin.c (2130): forward worker: TOMCATWORKER0000000180000000:lbworker
+[Sat Dec 12 11:23:42.391 2026] [7792:7092] [debug] handle_notify_event::jk_isapi_plugin.c (2132): worker index  : TOMCATWORKERIDX0000000180000000:31
+
+
+TimeCreated  : 2026-12-12 오전 11:12:11
+ProviderName : Microsoft-Windows-Security-SPP
+Id           : 8198
+Message      : 라이선스를 활성화(slui.exe)하지 못했습니다. 오류 코드:
+               hr=0x8007139F
+               명령줄 인수:
+               RuleId=31e71c49-8da7-4a2f-ad92-45d98a1c79ba;Action=AutoActivate;AppId=55c92734-d682-4d71-983e-d6ec3f16059f;SkuId=44a5b4c3-e4b1-
+               483b-81e8-0f78f4d98283;NotificationInterval=1440;Trigger=NetworkAvailable
+
+TimeCreated  : 2026-12-12 오전 11:12:11
+ProviderName : Microsoft-Windows-Security-SPP
+Id           : 1014
+Message      : 최종 사용자 사용권을 획득하지 못했습니다. hr=0x80072EE7
+               Sku Id=44a5b4c3-e4b1-483b-81e8-0f78f4d98283
+
+TimeCreated  : 2026-12-12 오전 11:12:11
+ProviderName : Microsoft-Windows-Security-SPP
+Id           : 8200
+Message      : 라이선스 취득 오류 세부 정보.
+               hr=0x80072EE7
+
