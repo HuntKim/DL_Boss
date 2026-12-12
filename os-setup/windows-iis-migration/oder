@@ -1,0 +1,28 @@
+# ==============================================================================
+# 리디렉션 반복(ERR_TOO_MANY_REDIRECTS) 원인 확인 명령
+# 2019 서버의 "관리자 PowerShell"에 그대로 붙여 넣어 실행
+# 결과는 C:\temp\redirect_check.txt 에도 저장됨 -> git 의 log 파일에 붙여 주세요
+# ==============================================================================
+
+New-Item -ItemType Directory C:\temp -Force | Out-Null
+Start-Transcript -Path C:\temp\redirect_check.txt -Force
+cd C:\Windows\System32\inetsrv
+
+# 1. 실제 서비스 사이트(7777)로 요청 - 누가(Server) 어디로(Location) 돌리는지
+curl.exe -k -s -v -o NUL -L --max-redirs 5 -H "Host: partner.samsungsemi.com" https://112.106.188.163:7777/ 2>&1 | findstr /i "GET HTTP/1 Location Server"
+
+# 2. 사이트에 걸린 리디렉션 / Rewrite / ISAPI 필터 설정
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/httpRedirect
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/rewrite/rules
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/isapiFilters
+
+# 3. isapi_redirect 로그 마지막 30줄 (properties 파일에서 로그 경로 자동 확인)
+$dll  = ([xml](.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/isapiFilters /xml)).SelectSingleNode("//add[contains(translate(@path,'ISAPI_REDIRECT','isapi_redirect'),'isapi_redirect')]").path
+$prop = Join-Path (Split-Path $dll) 'isapi_redirect.properties'
+"ISAPI dll : $dll"
+"properties: $prop"
+$log  = (Select-String -Path $prop -Pattern '^\s*log_file\s*=\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+"log_file  : $log"
+Get-Content $log -Tail 30
+
+Stop-Transcript
