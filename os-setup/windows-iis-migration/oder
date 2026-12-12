@@ -1,55 +1,51 @@
 # ==============================================================================
-# [8차] 500.19 (web.config 중복 항목) 수정 - "관리자 PowerShell"에 붙여 넣기
-# 원인: /jboss 가상 디렉터리가 사이트 루트와 같은 폴더(D:\jboss_connectors)라
-#       같은 web.config 가 두 번 적용되어 mimeMap(.jsp) 등이 "중복 추가" 오류
-# 조치: web.config 의 추가 항목 앞에 <remove> 를 넣어 두 번 읽혀도 오류가 안 나게 함
-#       (원본은 web.config.bak_<일시> 로 백업)
-# 결과: C:\temp\fix_500_19.txt  -> git 의 log 파일에 붙여 주세요
+# [9차] IIS 재기동 + 모듈 확인 + JBoss(AJP) 연결 경로 확인
+#  ※ 반드시 "관리자 권한"으로 연 PowerShell 에서 실행 (시작 메뉴 > PowerShell 우클릭 > 관리자로 실행)
+# 결과: C:\temp\ajp_check.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) { Write-Host '관리자 권한 PowerShell 이 아닙니다. 관리자로 다시 열고 실행하세요.' -ForegroundColor Red; return }
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\fix_500_19.txt -Force | Out-Null } catch {}
+try { Start-Transcript -Path C:\temp\ajp_check.txt -Force | Out-Null } catch {}
 cd C:\Windows\System32\inetsrv
-$site = 'PARTNER_JBOSS'
-$wc   = 'D:\jboss_connectors\web.config'
-$url  = 'https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true'
 
-# 1. 백업
-$bak = "$wc.bak_$(Get-Date -Format yyyyMMddHHmmss)"
-Copy-Item $wc $bak
-"백업: $bak"
+# 1. ISAPI / CGI 기능 설치 상태 (없으면 다시 설치)
+Get-WindowsFeature Web-ISAPI-Ext, Web-ISAPI-Filter, Web-CGI | Format-Table Name, InstallState -AutoSize
+$miss = @(Get-WindowsFeature Web-ISAPI-Ext, Web-ISAPI-Filter, Web-CGI | Where-Object { -not $_.Installed } | ForEach-Object { $_.Name })
+if ($miss.Count) { "재설치: $($miss -join ', ')"; Install-WindowsFeature -Name $miss | Format-Table Success, RestartNeeded -AutoSize }
 
-# 2. 중복될 수 있는 항목 앞에 <remove> 삽입
-$x = New-Object System.Xml.XmlDocument
-$x.PreserveWhitespace = $true
-$x.Load($wc)
-$ws = $x.SelectSingleNode('/configuration/system.webServer')
-function Add-RemoveBefore($parent, $child, [string]$attr) {
-    $val = $child.GetAttribute($attr)
-    foreach ($r in $parent.SelectNodes('remove')) { if ($r.GetAttribute($attr) -eq $val) { return } }
-    $rm = $x.CreateElement('remove'); $rm.SetAttribute($attr, $val)
-    [void]$parent.InsertBefore($rm, $child)
-    "  <remove $attr=`"$val`"> 추가 ($($parent.Name))"
+# 2. IIS 서비스 기동 (직전 iisreset 이 권한 문제로 중지만 되고 시작이 안 됐을 수 있음)
+iisreset /start
+Get-Service W3SVC, WAS | Format-Table Name, Status -AutoSize
+.\appcmd.exe start site "PARTNER_JBOSS" 2>&1
+.\appcmd.exe list site "PARTNER_JBOSS"
+"===== 전역 모듈에 IsapiModule / IsapiFilterModule / CgiModule 있는지 ====="
+.\appcmd.exe list module | findstr /i "Isapi Cgi"
+
+# 3. JBoss 워커 목록과 연결 확인 (workers.properties 의 host/port 전부)
+"===== workers.properties ====="
+$wp = Get-Content 'D:\jboss_connectors\workers.properties'
+$wp
+$hosts = @{}; $ports = @{}
+foreach ($l in $wp) {
+    if ($l -match '^\s*worker\.([^.]+)\.host\s*=\s*(\S+)') { $hosts[$Matches[1]] = $Matches[2] }
+    if ($l -match '^\s*worker\.([^.]+)\.port\s*=\s*(\d+)')  { $ports[$Matches[1]] = $Matches[2] }
 }
-$sc = $ws.SelectSingleNode('staticContent')
-if ($sc) { foreach ($m in @($sc.SelectNodes('mimeMap'))) { Add-RemoveBefore $sc $m 'fileExtension' } }
-$ob = $ws.SelectSingleNode('rewrite/outboundRules')
-if ($ob) { foreach ($r in @($ob.SelectNodes('rule'))) { Add-RemoveBefore $ob $r 'name' } }
-$tf = $ws.SelectSingleNode('tracing/traceFailedRequests')
-if ($tf) { foreach ($a in @($tf.SelectNodes('add'))) { Add-RemoveBefore $tf $a 'path' } }
-$x.Save($wc)
-"===== 수정된 web.config (앞부분) ====="
-Get-Content $wc -Encoding UTF8 | Select-Object -First 12
+"===== JBoss AJP 연결 테스트 ====="
+foreach ($w in $hosts.Keys | Sort-Object) {
+    $p = $ports[$w]; if (-not $p) { $p = 8009 }
+    $ok = Test-NetConnection -ComputerName $hosts[$w] -Port $p -InformationLevel Quiet -WarningAction SilentlyContinue
+    "{0,-12} {1}:{2}  -> {3}" -f $w, $hosts[$w], $p, $(if ($ok) { '연결 OK' } else { '연결 실패' })
+}
 
-# 3. 재시작 후 확인 (자세한 오류를 잠깐 켜서 아직 오류가 있으면 문구 확인)
-iisreset
-Start-Sleep -Seconds 5
-.\appcmd.exe set config "$site" -section:system.webServer/httpErrors /errorMode:Detailed /commit:apphost | Out-Null
-curl.exe -k -s -v -o C:\temp\after_fix.html -H "Host: partner.samsungsemi.com" $url 2>&1 | findstr /i "GET HTTP/1 Location Server"
-$body = (Get-Content C:\temp\after_fix.html -Encoding UTF8 -Raw) -replace '<[^>]+>', ' ' -replace '\s{2,}', "`n"
-if ($body -match '500\.19|구성 오류') { "===== 아직 구성 오류 있음 ====="; $body } else { "===== 응답 앞부분 ====="; $body.Substring(0, [Math]::Min(600, $body.Length)) }
-.\appcmd.exe set config "$site" -section:system.webServer/httpErrors /errorMode:Custom /commit:apphost | Out-Null
-
-# 4. isapi 로그 마지막 15줄 (JBoss(lbworker) 연결 시도/결과)
-Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 15
+# 4. 라우팅 - JBoss(10.x) 로 가는 경로가 어느 NIC/게이트웨이로 잡히는지
+"===== IPv4 라우팅 테이블 ====="
+route print -4
+$first = ($hosts.Values | Select-Object -First 1)
+if ($first) {
+    "===== $first 로 가는 경로 ====="
+    Find-NetRoute -RemoteIPAddress $first -ErrorAction SilentlyContinue | Select-Object -Last 1 | Format-List InterfaceAlias, NextHop, DestinationPrefix
+    tracert -d -h 6 -w 1000 $first
+}
 
 try { Stop-Transcript | Out-Null } catch {}
