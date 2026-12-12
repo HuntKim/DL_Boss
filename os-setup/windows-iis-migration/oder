@@ -1,47 +1,24 @@
 # ==============================================================================
-# [11차] 나가는 연결의 출발지 IP 를 112.106.188.114 로 맞추기
-#   AS-IS(2번)는 112.106.188.115 를 출발지로 JBoss(10.227.30.111/112:8209)에 접속하고,
-#   TO-BE(1번)는 112.106.188.21 이 출발지로 잡혀 JBoss 쪽에서 막히는 것으로 보임.
-#   -> 1번 서버의 Service NIC 에서 .114 만 출발지로 쓰고 나머지는 SkipAsSource 처리
-#   (수신 바인딩 .163:7777 등 들어오는 연결에는 영향 없음)
+# [12차] 응답 지연(수~수십 초) 원인 확인 - JBoss 2대 중 연결 실패 노드 확인
+# 결과: C:\temp\slow_check.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
-
-# ---------- [참고] AS-IS(2번 서버)에서 먼저 실행해 비교 ----------
-#   Get-NetIPAddress -AddressFamily IPv4 | Sort-Object InterfaceAlias, IPAddress | Format-Table InterfaceAlias, IPAddress, SkipAsSource -AutoSize
-#   -> .115 만 SkipAsSource=False 이고 나머지가 True 이면 아래 조치가 같은 구성임
-
-# ---------- 아래는 TO-BE(1번 서버) "관리자 PowerShell"에서 실행 ----------
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\source_ip.txt -Force | Out-Null } catch {}
-$src = '112.106.188.114'
+try { Start-Transcript -Path C:\temp\slow_check.txt -Force | Out-Null } catch {}
 
-"===== 변경 전 ====="
+# 1. 현재 출발지 IP / SkipAsSource
 Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | Sort-Object IPAddress | Format-Table IPAddress, SkipAsSource -AutoSize
 
-# 1. 변경 전 JBoss 연결 시험 (.114 출발지로 되는지 먼저 확인)
+# 2. JBoss 2대 연결 (출발지 IP 함께 표시)
 foreach ($t in '10.227.30.111', '10.227.30.112') {
-    curl.exe -s -m 5 --interface $src "telnet://${t}:8209" 2>&1 | Out-Null
-    "{0} -> {1}:8209  {2}" -f $src, $t, $(if ($LASTEXITCODE -in 7, 28) { "연결 실패 (curl $LASTEXITCODE) - JBoss 쪽 방화벽에 $src 허용 요청 필요" } else { "TCP 연결 OK (curl $LASTEXITCODE)" })
+    $r = Test-NetConnection -ComputerName $t -Port 8209 -WarningAction SilentlyContinue
+    "{0}:8209  연결={1}  출발지={2}" -f $t, $r.TcpTestSucceeded, $r.SourceAddress.IPAddress
 }
 
-# 2. 출발지 IP 고정: .114 외 나머지는 SkipAsSource = True
-Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | Where-Object { $_.IPAddress -ne $src } | Set-NetIPAddress -SkipAsSource $true
-Set-NetIPAddress -IPAddress $src -SkipAsSource $false
+# 3. isapi 로그 - 최근 연결 실패/장애 전환 기록 (마지막 5만 줄 중)
+$log = 'D:\jboss_connectors\logs\isapi_redirect.log'
+Get-Content $log -Tail 50000 | Select-String 'failed|error|is in error state|recovering|failover' | Select-Object -Last 25
 
-"===== 변경 후 (현재 / 재부팅 후 유지 설정) ====="
-Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | Sort-Object IPAddress | Format-Table IPAddress, SkipAsSource -AutoSize
-Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service -PolicyStore PersistentStore -ErrorAction SilentlyContinue | Sort-Object IPAddress | Format-Table IPAddress, SkipAsSource -AutoSize
-
-# 3. 출발지 지정 없이 JBoss 연결 (이제 .114 로 나가야 함)
-foreach ($t in '10.227.30.111', '10.227.30.112') {
-    $ok = Test-NetConnection -ComputerName $t -Port 8209 -WarningAction SilentlyContinue
-    "{0}:8209  연결={1}  출발지={2}" -f $t, $ok.TcpTestSucceeded, $ok.SourceAddress.IPAddress
-}
-
-# 4. 사이트 호출 확인
-iisreset
-Start-Sleep -Seconds 5
-curl.exe -k -s -v -o NUL -H "Host: partner.samsungsemi.com" "https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true" 2>&1 | findstr /i "GET HTTP/1 Location"
-Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 10
+# 4. 로그인 페이지 응답 시간
+Measure-Command { curl.exe -k -s -o NUL -H "Host: partner.samsungsemi.com" "https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true" } | Select-Object TotalSeconds
 
 try { Stop-Transcript | Out-Null } catch {}
