@@ -1,0 +1,50 @@
+..
+PS C:\Windows\System32\inetsrv> curl.exe -k -I -L --max-redirs 5 -H "Host: partner.samsungsemi.com" http://127.0.0.1/
+>>
+HTTP/1.1 200 OK
+Content-Length: 703
+Content-Type: text/html
+Last-Modified: Fri, 11 Dec 2026 12:54:57 GMT
+Accept-Ranges: bytes
+ETag: "6b328cd36e89dd1:0"
+Server: Microsoft-IIS/10.0
+Date: Sat, 12 Dec 2026 01:37:32 GMT
+
+PS C:\Windows\System32\inetsrv> curl.exe -k -I -L --max-redirs 5 -H "Host: partner.samsungsemi.com" https://127.0.0.1/
+>>
+curl: (7) Failed to connect to 127.0.0.1 port 443 after 1006 ms: Could not connect to server
+
+
+PS C:\Windows\System32\inetsrv> ./appcmd.exe list site "PARTNER_JBOSS" /text:bindings
+https/112.106.188.163:7777:
+
+PS C:\Windows\System32\inetsrv> netstat -ano | findstr ":443"
+PS C:\Windows\System32\inetsrv> netsh http show sslcert
+
+SSL 인증서 바인딩:
+-------------------------
+
+    IP:포트                      : 112.106.188.163:7777
+    인증서 해시             : d565e16758b5960aa33bd9858dec814fa7ba48b3
+    응용 프로그램 ID               : {4dc3e181-e14b-4a21-b022-59fc669b0914}
+    인증서 저장소 이름: My
+    클라이언트 인증서 해지 확인 : Enabled
+    캐시된 클라이언트 인증서만 사용하여 해지 확인 : Disabled
+    사용 확인                  : Enabled
+    해지 유효 시간    : 0
+    URL 검색 제한 시간        : 0
+    Ctl 식별자               : (null)
+    Ctl 저장소 이름               : (null)
+    DS 매퍼 사용              : Disabled
+    클라이언트 인증서 협상 : Disabled
+    거부 연결           : Disabled
+    HTTP2 사용 중지        : Not Set
+    QUIC 사용 중지        : Not Set
+    TLS1.2 사용 중지               : Not Set
+    TLS1.3 사용 중지        : Not Set
+    OCSP 스테이플 사용 중지        : Not Set
+    레거시 TLS 버전 사용 중지  : Not Set
+
+
+PS C:\Windows\System32\inetsrv>
+
