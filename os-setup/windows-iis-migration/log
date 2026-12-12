@@ -53,4 +53,12 @@ Get-Content : 'C:\temp\after_fix.html' 경로는 존재하지 않으므로 찾�
 [Sat Dec 12 11:29:22.784 2026] [7540:3024] [debug] jk_open_socket::jk_connect.c (630): socket TCP_NODELAY set to On
 [Sat Dec 12 11:29:22.784 2026] [7540:3024] [debug] jk_open_socket::jk_connect.c (754): trying to connect socket 1116 to 10.227.30.112:8209
 
-이렇게 나오고 추가 설치한 모듈 isap, cgi 가 삭제된 것 같아, 
+서비스 시작시 아래와 같이 나와
+---------------------------
+IIS(인터넷 정보 서비스) 관리자
+---------------------------
+WAS(Windows Process Activation Service)와 W3SVC(World Wide Web Publishing 서비스)가 모두 실행되고 있지 않으면 웹 사이트를 시작할 수 없습니다. 현재 두 서비스가 모두 중지되어 있습니다.
+---------------------------
+확인   
+---------------------------
+
