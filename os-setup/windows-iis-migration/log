@@ -165,3 +165,97 @@ PS C:\Windows\System32\inetsrv>
 페이지가 403 으로 들어가면서 정상적으로 뜨지 않는 상황이야
 
 
+
+중지하려고 합니다...
+인터넷 서비스를 성공적으로 중지했습니다.
+시작하려고 합니다...
+인터넷 서비스를 성공적으로 다시 시작했습니다.
+* Failed to connect to 112.106.188.163 port 7777 after 1023 ms: Could not connect to server
+로그 파일: C:\inetpub\logs\LogFiles\W3SVC2\u_ex261212_x.log
+
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) cs(Referer) sc-status
+ sc-substatus sc-win32-status sc-bytes cs-bytes time-taken
+2026-12-12 01:12:45 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 - 302 0 2 453 820 1500
+2026-12-12 01:12:45 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/159.0.0.0+Safari/537.36+Edg/159.0.0.0 https://partner.samsungsemi.com:7777/partner/ 302 0 2 453 1034 1623
+2026-12-12 01:12:45 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/156.0.0.0+Whale/5.41.429.7+Safari/537.36 - 302 0 2 511 890 1052
+2026-12-12 01:12:45 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 511 834 1088
+2026-12-12 01:12:45 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 828 1124
+2026-12-12 01:12:45 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(X11;+Linux+x86_64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/identity/anonymous/notFound_1.jsp 302 0 2 511 771 1954
+2026-12-12 01:12:45 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 - 302 0 2 453 878 1014
+2026-12-12 01:12:45 112.106.188.163 GET /partner/anonymous/commMenu/menus.do callback=menuLoaded 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 915 1150
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 962 1310
+2026-12-12 01:12:46 112.106.188.163 GET /partner/css/form_resp.css - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/css/common_resp.css 302 0 2 453 904 1101
+2026-12-12 01:12:46 112.106.188.163 GET /partner/css/error.css - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 835 1436
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/notFound_1.jsp 302 0 2 511 817 1110
+2026-12-12 01:12:46 112.106.188.163 GET /partner/images/resp/v1_logo_en_mo.png - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/159.0.0.0+Safari/537.36+Edg/159.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 924 907
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 945 1599
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 - 302 0 64 0 803 1394
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/152.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/ 302 0 2 453 1054 1069
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 511 910 1083
+2026-12-12 01:12:46 112.106.188.163 GET /partner/js/portalCommon.js - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://partner.samsungsemi.com:7777/partner/identity/anonymous/loginPage.do?_frameF=true 302 0 2 453 886 1558
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/144.0.0.0+Safari/537.36+Edg/144.0.0.0 https://dsnsrm.secbuy.com/ 302 0 2 453 875 1489
+2026-12-12 01:12:46 112.106.188.163 GET /partner/identity/anonymous/notFound_1.jsp - 7777 - 172.21.0.136 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Safari/537.36+Edg/158.0.0.0 https://search.naver.com/ 302 0 2 453 888 1525
+* Failed to connect to 112.106.188.163 port 7777 after 1025 ms: Could not connect to server
+VDIR "PARTNER_JBOSS/" (physicalPath:D:\jboss_connectors)
+<system.webServer>
+  <handlers accessPolicy="Read, Execute, Script">
+    <add name="ISAPI-dll" path="*.dll" verb="*" modules="IsapiModule" scriptProcessor="D:\jboss_connectors\isapi_redirect.dll" resourceType="File" requireAccess="Execute" allowPathInfo="true" preCondition="bitness64" />
+<system.webServer>
+  <security>
+    <isapiCgiRestriction>
+      <add path="D:\jboss_connectors\isapi_redirect.dll" allowed="true" description="JBoss ISAPI Redirector" />
+    </isapiCgiRestriction>
+  </security>
+</system.webServer>
+<system.webServer>
+  <isapiFilters>
+    <filter name="jboss" path="D:\jboss_connectors\isapi_redirect.dll" preCondition="bitness64" />
+  </isapiFilters>
+</system.webServer>
+<system.webServer>
+  <httpErrors errorMode="Custom">
+    <error statusCode="401" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_401.jsp" responseMode="Redirect" />
+    <error statusCode="403" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_403.jsp" responseMode="Redirect" />
+    <error statusCode="404" subStatusCode="-1" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/notFound_1.jsp" responseMode="Redirect" />
+    <error statusCode="405" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_405.jsp" responseMode="Redirect" />
+    <error statusCode="406" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_406.jsp" responseMode="Redirect" />
+    <error statusCode="412" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_412.jsp" responseMode="Redirect" />
+    <error statusCode="500" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_500.jsp" responseMode="Redirect" />
+    <error statusCode="501" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_501.jsp" responseMode="Redirect" />
+    <error statusCode="502" prefixLanguageFilePath="" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_502.jsp" responseMode="Redirect" />
+    <error statusCode="503" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_503.jsp" responseMode="Redirect" />
+    <error statusCode="400" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_400.jsp" responseMode="Redirect" />
+    <error statusCode="402" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_402.jsp" responseMode="Redirect" />
+    <error statusCode="407" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_407.jsp" responseMode="Redirect" />
+    <error statusCode="408" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_408.jsp" responseMode="Redirect" />
+    <error statusCode="409" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_409.jsp" responseMode="Redirect" />
+    <error statusCode="410" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_410.jsp" responseMode="Redirect" />
+    <error statusCode="411" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_411.jsp" responseMode="Redirect" />
+    <error statusCode="413" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_413.jsp" responseMode="Redirect" />
+    <error statusCode="414" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_414.jsp" responseMode="Redirect" />
+    <error statusCode="415" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_415.jsp" responseMode="Redirect" />
+    <error statusCode="416" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_416.jsp" responseMode="Redirect" />
+    <error statusCode="417" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_417.jsp" responseMode="Redirect" />
+    <error statusCode="504" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_504.jsp" responseMode="Redirect" />
+    <error statusCode="505" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_505.jsp" responseMode="Redirect" />
+    <error statusCode="404" subStatusCode="2" path="https://partner.samsungsemi.com:7777/partner/identity/anonymous/notFound.jsp" responseMode="Redirect" />
+  </httpErrors>
+</system.webServer>
+<system.webServer>
+  <security>
+    <ipSecurity>
+    </ipSecurity>
+  </security>
+</system.webServer>
+Stop-Transcript : 기록을 중지하는 동안 오류가 발생했습니다. 호스트가 현재 기록하고 있지 않습니다..
+위치 줄:30 문자:1
++ Stop-Transcript
++ ~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [Stop-Transcript], PSInvalidOperationException
+    + FullyQualifiedErrorId : InvalidOperation,Microsoft.PowerShell.Commands.StopTranscriptCommand
+
+
+
+PS C:\Windows\System32\inetsrv>
+
+
