@@ -37,10 +37,10 @@ $jk = Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 200000
 $jk | Select-String 'status = (\d{3})' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Group-Object | Sort-Object Count -Descending | Format-Table Count, Name -AutoSize
 "--- 500 응답 직전 요청 URI 최근 10건 ---"
 $last = ''
-foreach ($l in $jk) {
+$(foreach ($l in $jk) {
   if ($l -match 'fowarding escaped URI \[(.+?)\]') { $last = $Matches[1] }
   elseif ($l -match 'status = 5\d\d') { "{0}  <- {1}" -f $l.Substring(1,24), $last }
-} | Select-Object -Last 10
+}) | Select-Object -Last 10
 "--- error_500.jsp 분당 호출 수 ---"
 $jk | Select-String 'fowarding escaped URI \[/partner/identity/anonymous/error_500' | ForEach-Object { $_.Line.Substring(12,5) } | Group-Object | Select-Object -Last 15 Count, Name | Format-Table -AutoSize
 
