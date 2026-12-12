@@ -1,41 +1,54 @@
 # ==============================================================================
-# [15차] PARTNER_JBOSS 사이트에서 ISAPI(isapi_redirect) 미사용 설정 + 원복
-#   관리자 PowerShell. ※ 끄면 이 서버를 통한 JBoss 연결은 전부 중단됨 (정적 파일만 IIS 처리)
+# [16차] ISAPI(isapi_redirect) 설정 완전 삭제 + (선택) ISAPI 기능 제거
+#   관리자 PowerShell. ※ 실행 후 이 서버 경유 JBoss 연결은 전부 중단
+#   ※ D:\jboss_connectors 폴더는 사이트 루트이므로 삭제하지 않음
 # ==============================================================================
 $ac  = "$env:windir\system32\inetsrv\appcmd.exe"
 $dll = 'D:\jboss_connectors\isapi_redirect.dll'
 $ts  = Get-Date -f yyyyMMddHHmmss
 Import-Module WebAdministration
 
-# ---------- 0. 백업 (원복용) ----------
-& $ac add backup "isapi_off_$ts"
-Copy-Item D:\jboss_connectors\web.config "D:\jboss_connectors\web.config.isapi_off_$ts"
-"백업 이름: isapi_off_$ts"
+# ---------- 0. 백업 ----------
+& $ac add backup "isapi_del_$ts"
+Copy-Item D:\jboss_connectors\web.config "D:\jboss_connectors\web.config.isapi_del_$ts"
+"백업 이름: isapi_del_$ts"
 
-# ---------- 1. 현재 상태 ----------
-"--- 필터 (사이트에 적용되는 것) ---"
-Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter | Format-Table name, path, enabled -AutoSize
-"--- ISAPI/CGI 제한 ---"
-& $ac list config -section:system.webServer/security/isapiCgiRestriction
+# ---------- 1. ISAPI 필터 삭제 (서버 수준 + 사이트 수준) ----------
+foreach ($ps in 'MACHINE/WEBROOT/APPHOST', 'IIS:\Sites\PARTNER_JBOSS') {
+  Get-WebConfiguration -PSPath $ps -Filter system.webServer/isapiFilters/filter |
+    Where-Object { $_.path -like '*isapi_redirect*' } | ForEach-Object {
+      Remove-WebConfigurationProperty -PSPath $ps -Filter system.webServer/isapiFilters -Name . -AtElement @{ name = $_.name } -EA 0
+      "필터 삭제 [$ps]: $($_.name)" }
+}
 
-# ---------- 2. 미사용 처리 ----------
-# 2-1) 사이트에서 isapi_redirect 필터 제거 (서버 수준 필터면 사이트 web.config 에 <remove> 로 들어감)
-Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter |
-  Where-Object { $_.path -like '*isapi_redirect*' } | ForEach-Object {
-    Remove-WebConfigurationProperty -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters -Name . -AtElement @{ name = $_.name }
-    "필터 제거: $($_.name)" }
-# 2-2) ISAPI/CGI 제한에서 dll 실행 불허
-& $ac set config -section:system.webServer/security/isapiCgiRestriction "/[path='$dll'].allowed:False" /commit:apphost
+# ---------- 2. ISAPI/CGI 제한 항목 삭제 ----------
+& $ac set config -section:system.webServer/security/isapiCgiRestriction "/-[path='$dll']" /commit:apphost
+
+# ---------- 3. /jboss 가상 디렉터리 삭제 (오늘 추가한 것) ----------
+& $ac delete vdir "PARTNER_JBOSS/jboss"
+
+# ---------- 4. 사이트 web.config 의 isapi_redirect 관련 핸들러 삭제 ----------
+Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/handlers/add |
+  Where-Object { $_.scriptProcessor -like '*isapi_redirect*' } | ForEach-Object {
+    Remove-WebConfigurationProperty -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/handlers -Name . -AtElement @{ name = $_.name } -EA 0
+    "핸들러 삭제: $($_.name)" }
+
 iisreset
 
-# ---------- 3. 확인 ----------
-Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter | Format-Table name, path -AutoSize
-& $ac list config -section:system.webServer/security/isapiCgiRestriction
+# ---------- 5. 확인 (아무것도 안 나오면 삭제 완료) ----------
+"--- 남은 필터 ---";   Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter | Format-Table name, path -AutoSize
+"--- 남은 제한 ---";   & $ac list config -section:system.webServer/security/isapiCgiRestriction | Select-String isapi_redirect
+"--- 남은 vdir ---";   & $ac list vdir /app.name:"PARTNER_JBOSS/"
+
+# ---------- 6. (선택) Windows ISAPI 기능 자체 제거 - 서버 전체 영향, 재부팅 필요할 수 있음 ----------
+# Uninstall-WindowsFeature Web-ISAPI-Filter, Web-ISAPI-Ext
+# Get-WindowsFeature Web-ISAPI* | Format-Table Name, InstallState
 
 # ==============================================================================
-# [원복] 다시 ISAPI 사용 - 위 백업 이름을 넣어서 실행
+# [원복]
 # ==============================================================================
-# $bk = 'isapi_off_YYYYMMDDHHMMSS'
+# $bk = 'isapi_del_YYYYMMDDHHMMSS'
 # & "$env:windir\system32\inetsrv\appcmd.exe" restore backup $bk
 # Copy-Item "D:\jboss_connectors\web.config.$bk" D:\jboss_connectors\web.config -Force
 # iisreset
+# (6번 기능 제거까지 했다면 먼저: Install-WindowsFeature Web-ISAPI-Filter, Web-ISAPI-Ext)
