@@ -48,3 +48,7 @@ SSL 인증서 바인딩:
 
 PS C:\Windows\System32\inetsrv>
 
+PS C:\Windows\System32\inetsrv> curl.exe -k -s -v -o NUL -L --max-redirs 5 -H "Host: partner.samsungsemi.com" https://112.106.188.163:7777/ 2>&1 | findstr /i "GET HTTP/1 Location Server"
+* Failed to connect to 112.106.188.163 port 7777 after 1020 ms: Could not connect to server
+PS C:\Windows\System32\inetsrv>
+
