@@ -1,54 +1,78 @@
 # ==============================================================================
-# [16차] ISAPI(isapi_redirect) 설정 완전 삭제 + (선택) ISAPI 기능 제거
-#   관리자 PowerShell. ※ 실행 후 이 서버 경유 JBoss 연결은 전부 중단
-#   ※ D:\jboss_connectors 폴더는 사이트 루트이므로 삭제하지 않음
+# [17차] ARR Server Farm 으로 WEB -> WAS1/WAS2 로드밸런싱 (세션 고정 포함)
+#   관리자 PowerShell.  ★ WEB1, WEB2 두 서버 모두에서 "똑같이" 실행 ★
+#   (팜 이름/서버 주소가 같아야 WEB1↔WEB2 를 오가도 같은 WAS 로 고정됨)
+#   결과: C:\temp\arr17.txt -> git log 에 붙여 주세요
 # ==============================================================================
-$ac  = "$env:windir\system32\inetsrv\appcmd.exe"
-$dll = 'D:\jboss_connectors\isapi_redirect.dll'
-$ts  = Get-Date -f yyyyMMddHHmmss
+New-Item -ItemType Directory C:\temp -Force | Out-Null
+try { Start-Transcript -Path C:\temp\arr17.txt -Force | Out-Null } catch {}
+$ac   = "$env:windir\system32\inetsrv\appcmd.exe"
+$farm = 'JBOSS_FARM'
+$was  = '10.227.30.111', '10.227.30.112'
+$ts   = Get-Date -f yyyyMMddHHmmss
 Import-Module WebAdministration
 
 # ---------- 0. 백업 ----------
-& $ac add backup "isapi_del_$ts"
-Copy-Item D:\jboss_connectors\web.config "D:\jboss_connectors\web.config.isapi_del_$ts"
-"백업 이름: isapi_del_$ts"
+& $ac add backup "arr_farm_$ts"
+Copy-Item D:\jboss_connectors\web.config "D:\jboss_connectors\web.config.arr_farm_$ts" -EA 0
+"백업 이름: arr_farm_$ts"
 
-# ---------- 1. ISAPI 필터 삭제 (서버 수준 + 사이트 수준) ----------
+# ---------- 1. 현재 rewrite 규칙에서 WAS 포트/스킴 자동 확인 ----------
+$rules = @()
 foreach ($ps in 'MACHINE/WEBROOT/APPHOST', 'IIS:\Sites\PARTNER_JBOSS') {
-  Get-WebConfiguration -PSPath $ps -Filter system.webServer/isapiFilters/filter |
-    Where-Object { $_.path -like '*isapi_redirect*' } | ForEach-Object {
-      Remove-WebConfigurationProperty -PSPath $ps -Filter system.webServer/isapiFilters -Name . -AtElement @{ name = $_.name } -EA 0
-      "필터 삭제 [$ps]: $($_.name)" }
+  $sec = if ($ps -like 'MACHINE*') { 'system.webServer/rewrite/globalRules/rule' } else { 'system.webServer/rewrite/rules/rule' }
+  Get-WebConfiguration -PSPath $ps -Filter $sec -EA 0 | ForEach-Object {
+    $u = $_.action.url
+    "규칙 [$ps] name=$($_.name)  match=$($_.match.url)  action=$($_.action.type) $u"
+    if ($u -match '^(https?)://10\.227\.30\.11[12]:(\d+)') { $rules += [pscustomobject]@{ ps=$ps; sec=$sec; name=$_.name; url=$u; scheme=$Matches[1]; port=[int]$Matches[2] } }
+  }
+}
+if (-not $rules) { "!! WAS(10.227.30.111/112)로 가는 rewrite 규칙을 못 찾음 - 위 출력만 log 에 올려 주세요"; Stop-Transcript; return }
+$scheme = $rules[0].scheme; $port = $rules[0].port
+"=> WAS 연결: $scheme 포트 $port"
+
+# ---------- 2. 서버 팜 생성 + WAS 2대 등록 ----------
+if (-not (Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "webFarms/webFarm[@name='$farm']")) {
+  & $ac set config -section:webFarms "/+[name='$farm']" /commit:apphost }
+foreach ($ip in $was) {
+  if (-not (Get-WebConfiguration -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "webFarms/webFarm[@name='$farm']/server[@address='$ip']")) {
+    & $ac set config -section:webFarms "/+[name='$farm'].[address='$ip']" /commit:apphost }
+  $pp = if ($scheme -eq 'https') { 'httpsPort' } else { 'httpPort' }
+  & $ac set config -section:webFarms "/[name='$farm'].[address='$ip'].applicationRequestRouting.$pp`:$port" /commit:apphost
 }
 
-# ---------- 2. ISAPI/CGI 제한 항목 삭제 ----------
-& $ac set config -section:system.webServer/security/isapiCgiRestriction "/-[path='$dll']" /commit:apphost
+# ---------- 3. 분산 방식 / 세션 고정 / 헬스체크 ----------
+& $ac set config -section:webFarms "/[name='$farm'].applicationRequestRouting.loadBalancing.algorithm:WeightedRoundRobin" /commit:apphost
+# 세션 고정(sticky): ARRAffinity 쿠키 - 기존 isapi lbworker sticky 와 같은 효과
+& $ac set config -section:webFarms "/[name='$farm'].applicationRequestRouting.affinity.useCookie:true" /commit:apphost
+& $ac set config -section:webFarms "/[name='$farm'].applicationRequestRouting.affinity.cookieName:ARRAffinity" /commit:apphost
+# 헬스체크: 30초마다 로그인 페이지 호출, 실패한 WAS 는 자동 제외 / 복구 시 자동 포함
+& $ac set config -section:webFarms "/[name='$farm'].applicationRequestRouting.healthCheck.url:$scheme`://$farm/partner/identity/anonymous/loginPage.do" /commit:apphost
+& $ac set config -section:webFarms "/[name='$farm'].applicationRequestRouting.healthCheck.interval:00:00:30" /commit:apphost
+& $ac set config -section:webFarms "/[name='$farm'].applicationRequestRouting.healthCheck.timeout:00:00:10" /commit:apphost
+& $ac set config -section:webFarms "/[name='$farm'].applicationRequestRouting.protocol.timeout:00:02:00" /commit:apphost
 
-# ---------- 3. /jboss 가상 디렉터리 삭제 (오늘 추가한 것) ----------
-& $ac delete vdir "PARTNER_JBOSS/jboss"
+# ---------- 4. 기존 rewrite 규칙의 목적지를 WAS 1대 -> 팜 으로 변경 ----------
+foreach ($r in $rules) {
+  $new = $r.url -replace '^(https?)://10\.227\.30\.11[12]:\d+', "`$1://$farm"
+  Set-WebConfigurationProperty -PSPath $r.ps -Filter "$($r.sec)[@name='$($r.name)']/action" -Name url -Value $new
+  "규칙 변경 [$($r.name)]  $($r.url)  ->  $new"
+}
 
-# ---------- 4. 사이트 web.config 의 isapi_redirect 관련 핸들러 삭제 ----------
-Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/handlers/add |
-  Where-Object { $_.scriptProcessor -like '*isapi_redirect*' } | ForEach-Object {
-    Remove-WebConfigurationProperty -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/handlers -Name . -AtElement @{ name = $_.name } -EA 0
-    "핸들러 삭제: $($_.name)" }
-
+# ---------- 5. 확인 ----------
+& $ac list config -section:webFarms
+& $ac list config -section:system.webServer/proxy | Select-String 'enabled|preserveHostHeader|reverseRewriteHost|timeout'
 iisreset
-
-# ---------- 5. 확인 (아무것도 안 나오면 삭제 완료) ----------
-"--- 남은 필터 ---";   Get-WebConfiguration -PSPath 'IIS:\Sites\PARTNER_JBOSS' -Filter system.webServer/isapiFilters/filter | Format-Table name, path -AutoSize
-"--- 남은 제한 ---";   & $ac list config -section:system.webServer/security/isapiCgiRestriction | Select-String isapi_redirect
-"--- 남은 vdir ---";   & $ac list vdir /app.name:"PARTNER_JBOSS/"
-
-# ---------- 6. (선택) Windows ISAPI 기능 자체 제거 - 서버 전체 영향, 재부팅 필요할 수 있음 ----------
-# Uninstall-WindowsFeature Web-ISAPI-Filter, Web-ISAPI-Ext
-# Get-WindowsFeature Web-ISAPI* | Format-Table Name, InstallState
+Start-Sleep 5
+foreach ($i in 1..6) {
+  curl.exe -k -s -o NUL -w "%{http_code} %{time_total}s`n" -H "Host: partner.samsungsemi.com" "https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true"
+}
+try { Stop-Transcript | Out-Null } catch {}
 
 # ==============================================================================
+# [운영] WAS 한 대 점검 시 빼기 / 다시 넣기 (IIS 관리자 > 서버 팜 > JBOSS_FARM > 서버 에서도 가능)
+# & $ac set config -section:webFarms "/[name='JBOSS_FARM'].[address='10.227.30.111'].enabled:false" /commit:apphost
+# & $ac set config -section:webFarms "/[name='JBOSS_FARM'].[address='10.227.30.111'].enabled:true"  /commit:apphost
 # [원복]
+# $bk='arr_farm_YYYYMMDDHHMMSS'; & $ac restore backup $bk; Copy-Item "D:\jboss_connectors\web.config.$bk" D:\jboss_connectors\web.config -Force; iisreset
 # ==============================================================================
-# $bk = 'isapi_del_YYYYMMDDHHMMSS'
-# & "$env:windir\system32\inetsrv\appcmd.exe" restore backup $bk
-# Copy-Item "D:\jboss_connectors\web.config.$bk" D:\jboss_connectors\web.config -Force
-# iisreset
-# (6번 기능 제거까지 했다면 먼저: Install-WindowsFeature Web-ISAPI-Filter, Web-ISAPI-Ext)
