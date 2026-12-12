@@ -58,3 +58,62 @@ PS C:\Windows\System32\inetsrv>
 .\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/isapiFilters
 
 이 항목들은 기존 서버랑 동일하게 나와
+
+새로 알려준데로 실행했어
+
+PS C:\Windows\System32\inetsrv> Get-NetIPAddress -AddressFamily IPv4 | Format-Table IPAddress, PrefixLength, InterfaceAlias -AutoSize
+
+IPAddress       PrefixLength InterfaceAlias
+---------       ------------ --------------
+112.106.188.163           24 Service
+112.106.188.149           24 Service
+112.106.188.114           24 Service
+112.106.188.45            24 Service
+112.106.188.21            24 Service
+192.168.92.195            24 Backup
+127.0.0.1                  8 Loopback Pseudo-Interface 1
+
+
+PS C:\Windows\System32\inetsrv> .\appcmd.exe list site "PARTNER_JBOSS"
+SITE "PARTNER_JBOSS" (id:2,bindings:https/112.106.188.163:7777:,state:Stopped)
+PS C:\Windows\System32\inetsrv> .\appcmd.exe list apppool
+APPPOOL "DefaultAppPool" (MgdVersion:v4.0,MgdMode:Integrated,state:Started)
+APPPOOL "PARTNER_JBOSS" (MgdVersion:v4.0,MgdMode:Integrated,state:Started)
+PS C:\Windows\System32\inetsrv> netstat -ano | findstr ":7777"
+PS C:\Windows\System32\inetsrv> netstat -ano | findstr ":7777"
+PS C:\Windows\System32\inetsrv> netstat -ano | findstr ":7777"
+PS C:\Windows\System32\inetsrv> netsh http show iplisten
+
+IP 수신 대기 목록에 있는 IP 주소:
+-------------------------------------------
+
+
+PS C:\Windows\System32\inetsrv> netsh http show iplisten
+
+IP 수신 대기 목록에 있는 IP 주소:
+-------------------------------------------
+
+
+PS C:\Windows\System32\inetsrv> Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WAS','Microsoft-Windows-HttpEvent'; StartTime=(Get-Date).AddHours(-12)} -MaxEvents 20 -ErrorAction SilentlyContinue |
+>>     Format-List TimeCreated, ProviderName, Id, Message
+
+
+TimeCreated  : 2026-12-12 오전 10:58:33
+ProviderName : Microsoft-Windows-WAS
+Id           : 5186
+Message      : 프로세스 ID가 '9772'이고 'DefaultAppPool' 응용 프로그램 풀을 처리하는 작업자 프로세스가 활성화되지 않아
+               서 종료되었습니다. 응용 프로그램 풀 시간 제한 구성이 20분으로 설정되었습니다. 필요한 경우 새 작업자 프로
+               세스가 시작됩니다.
+
+TimeCreated  : 2026-12-12 오전 9:15:31
+ProviderName : Microsoft-Windows-HttpEvent
+Id           : 15301
+Message      : 끝점 112.106.188.163:7777의 관리 프로세스에서 SSL 인증서 설정을 만들었습니다.
+
+TimeCreated  : 2026-12-12 오전 8:27:00
+ProviderName : Microsoft-Windows-WAS
+Id           : 5211
+Message      : WAS(Windows Process Activation Service)가 'ConfigurationSystem'을(를) 사용하여 'Classic' 모드로 시작되었
+               습니다.
+
+
