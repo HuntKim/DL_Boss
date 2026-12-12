@@ -1,28 +1,52 @@
 # ==============================================================================
-# [13차] 500 오류가 나는 URL 확인 (isapi 로그에 error_500.jsp 호출이 다수)
-# 결과: C:\temp\err500_urls.txt  -> git 의 log 파일에 붙여 주세요
+# [13차] TO-BE 에서만 나는 500 원인 찾기  (AS-IS 는 500 없음)
+#   관리자 PowerShell 에서 실행. 결과: C:\temp\err500.txt -> git log 파일에 붙여 주세요
+#   [B] 블록은 AS-IS(2번 서버)에서도 똑같이 실행해 비교용으로 같이 붙여 주세요
 # ==============================================================================
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\err500_urls.txt -Force | Out-Null } catch {}
+try { Start-Transcript -Path C:\temp\err500.txt -Force | Out-Null } catch {}
+$ac = "$env:windir\system32\inetsrv\appcmd.exe"
 
-# 1. IIS 로그 버퍼 즉시 기록 후, 최근 3000줄의 상태코드 분포
+# ---------- [A] TO-BE 전용: 실제 500 이 난 URL ----------
 netsh http flush logbuffer | Out-Null
 $lf = Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC2 | Sort-Object LastWriteTime | Select-Object -Last 1
-$lines = Get-Content $lf.FullName -Tail 3000 | Where-Object { $_ -notmatch '^#' }
-"===== 상태코드 분포 (status substatus win32) ====="
+$lines = Get-Content $lf.FullName -Tail 5000 | Where-Object { $_ -notmatch '^#' }
+"===== A1. 상태코드 분포 (status sub win32) ====="
 $lines | ForEach-Object { $f = $_ -split ' '; '{0} {1} {2}' -f $f[-6], $f[-5], $f[-4] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 15 Count, Name | Format-Table -AutoSize
-
-# 2. 500 응답 URL (시간 UTC, URL, 상태, 하위코드, win32, 소요ms) - 최근 30건
-"===== 500 응답 ====="
+"===== A2. 500 응답 URL 최근 30건 (UTC) ====="
 $lines | Where-Object { ($_ -split ' ')[-6] -eq '500' } | Select-Object -Last 30 | ForEach-Object {
-    $f = $_ -split ' '; '{0} {1} {2}?{3}  {4}.{5} win32={6} {7}ms' -f $f[0], $f[1], $f[4], $f[5], $f[-6], $f[-5], $f[-4], $f[-1]
-}
-
-# 3. error_500.jsp 로 돌려보내기 직전의 원래 요청 (Referer 기준)
-"===== error_500.jsp 요청의 Referer 상위 10 ====="
+    $f = $_ -split ' '; '{0} {1} {2}?{3}  {4}.{5} win32={6} {7}ms' -f $f[0], $f[1], $f[4], $f[5], $f[-6], $f[-5], $f[-4], $f[-1] }
+"===== A3. error_500.jsp 로 오기 직전 페이지(Referer) 상위 10 ====="
 $lines | Where-Object { $_ -match 'error_500\.jsp' } | ForEach-Object { ($_ -split ' ')[10] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 10 Count, Name | Format-Table -AutoSize
+"===== A4. isapi 로그 error/warn 최근 20 ====="
+Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 100000 | Select-String '\[(error|warn)\]' | Select-Object -Last 20
 
-# 4. isapi 로그 - debug 를 뺀 오류/경고만 최근 20건
-Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 100000 | Select-String '\[(error|warn|info)\]' | Select-Object -Last 20
+# ---------- [B] AS-IS / TO-BE 둘 다 실행: 설정 비교 ----------
+"===== B1. HTTP/2 (IIS8 에는 없음, IIS10 은 기본 ON) ====="
+Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\HTTP\Parameters -EA 0 | Select-Object EnableHttp2Tls, EnableHttp2Cleartext | Format-List
+"===== B2. 전역 모듈 (Rewrite / 압축) ====="
+Get-WebGlobalModule | Where-Object Name -match 'Rewrite|Compression|Isapi|Cgi' | Format-Table Name, Image -AutoSize
+"===== B3. 사이트 압축 / 오류페이지 설정 ====="
+& $ac list config "PARTNER_JBOSS" -section:system.webServer/urlCompression
+& $ac list config "PARTNER_JBOSS" -section:system.webServer/httpErrors
+"===== B4. 앱풀 설정 ====="
+& $ac list apppool "PARTNER_JBOSS" /text:* | Select-String 'enable32Bit|managedPipelineMode|managedRuntimeVersion|identityType|queueLength|maxProcesses'
+"===== B5. isapi_redirect.dll 버전 ====="
+(Get-Item D:\jboss_connectors\isapi_redirect.dll).VersionInfo | Format-List FileVersion, FileName
+
+# ---------- [C] TO-BE 전용: 실패 요청 추적(FREB)으로 500 낸 모듈 확인 ----------
+if (-not (Get-WindowsFeature Web-Http-Tracing).Installed) { Install-WindowsFeature Web-Http-Tracing | Out-Null }
+& $ac configure trace "PARTNER_JBOSS" /enablesite
+"===== C1. 추적 규칙 (500 포함 여부) ====="
+& $ac list config "PARTNER_JBOSS" -section:system.webServer/tracing/traceFailedRequests
+"  -> 사용자 몇 명이 접속하도록 3~5분 기다린 뒤 아래 C2 만 다시 실행 ->"
+"===== C2. 최근 FREB 5건: 오류를 낸 모듈 ====="
+Get-ChildItem C:\inetpub\logs\FailedReqLogFiles\W3SVC2\*.xml -EA 0 | Sort-Object LastWriteTime | Select-Object -Last 5 | ForEach-Object {
+    [xml]$x = Get-Content $_.FullName
+    $r = $x.failedRequest
+    '{0}  {1}  status={2}  time={3}ms' -f $_.Name, $r.url, $r.statusCode, $r.timeTaken
+    $r.Event | Where-Object { $_.RenderingInfo.Opcode -match 'ERROR|WARNING' } | Select-Object -First 3 | ForEach-Object {
+        '    ' + (($_.EventData.Data | ForEach-Object { "$($_.Name)=$($_.'#text')" }) -join ' ') }
+}
 
 try { Stop-Transcript | Out-Null } catch {}
