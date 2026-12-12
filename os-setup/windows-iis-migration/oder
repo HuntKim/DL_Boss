@@ -1,51 +1,33 @@
 # ==============================================================================
-# [9차] IIS 재기동 + 모듈 확인 + JBoss(AJP) 연결 경로 확인
-#  ※ 반드시 "관리자 권한"으로 연 PowerShell 에서 실행 (시작 메뉴 > PowerShell 우클릭 > 관리자로 실행)
-# 결과: C:\temp\ajp_check.txt  -> git 의 log 파일에 붙여 주세요
+# [10차] JBoss(10.227.30.111/112:8209) 연결 경로 확인 - "관리자 PowerShell"
+# 결과: C:\temp\route_check.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) { Write-Host '관리자 권한 PowerShell 이 아닙니다. 관리자로 다시 열고 실행하세요.' -ForegroundColor Red; return }
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\ajp_check.txt -Force | Out-Null } catch {}
-cd C:\Windows\System32\inetsrv
+try { Start-Transcript -Path C:\temp\route_check.txt -Force | Out-Null } catch {}
 
-# 1. ISAPI / CGI 기능 설치 상태 (없으면 다시 설치)
-Get-WindowsFeature Web-ISAPI-Ext, Web-ISAPI-Filter, Web-CGI | Format-Table Name, InstallState -AutoSize
-$miss = @(Get-WindowsFeature Web-ISAPI-Ext, Web-ISAPI-Filter, Web-CGI | Where-Object { -not $_.Installed } | ForEach-Object { $_.Name })
-if ($miss.Count) { "재설치: $($miss -join ', ')"; Install-WindowsFeature -Name $miss | Format-Table Success, RestartNeeded -AutoSize }
+# 1. AS-IS 라우팅 정보 (백업 폴더에 있으면 출력) - 백업 폴더 경로를 맞게 바꿔서 실행
+$bk = Get-ChildItem C:\, D:\ -Directory -Filter 'migration_backup' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($bk) {
+    Get-ChildItem $bk.FullName -Recurse -Include route_print.txt, persistent_routes.reg, ipconfig_all.txt -ErrorAction SilentlyContinue | ForEach-Object {
+        "===== AS-IS: $($_.FullName) ====="
+        if ($_.Extension -eq '.reg') { Get-Content $_.FullName -Encoding Unicode } else { Get-Content $_.FullName -Encoding UTF8 }
+    }
+} else { "백업 폴더(migration_backup)를 찾지 못함 - AS-IS route print 캡처를 따로 올려 주세요" }
 
-# 2. IIS 서비스 기동 (직전 iisreset 이 권한 문제로 중지만 되고 시작이 안 됐을 수 있음)
-iisreset /start
-Get-Service W3SVC, WAS | Format-Table Name, Status -AutoSize
-.\appcmd.exe start site "PARTNER_JBOSS" 2>&1
-.\appcmd.exe list site "PARTNER_JBOSS"
-"===== 전역 모듈에 IsapiModule / IsapiFilterModule / CgiModule 있는지 ====="
-.\appcmd.exe list module | findstr /i "Isapi Cgi"
+# 2. NIC 별 IP 와 "보내는 주소로 사용 안 함(SkipAsSource)" 설정
+#    Windows 는 나가는 연결에 기본 IP 하나를 출발지로 씀 -> JBoss 쪽 방화벽이 AS-IS 출발지 IP 만 허용하면 실패
+Get-NetIPAddress -AddressFamily IPv4 | Sort-Object InterfaceAlias, IPAddress | Format-Table InterfaceAlias, IPAddress, PrefixLength, SkipAsSource -AutoSize
 
-# 3. JBoss 워커 목록과 연결 확인 (workers.properties 의 host/port 전부)
-"===== workers.properties ====="
-$wp = Get-Content 'D:\jboss_connectors\workers.properties'
-$wp
-$hosts = @{}; $ports = @{}
-foreach ($l in $wp) {
-    if ($l -match '^\s*worker\.([^.]+)\.host\s*=\s*(\S+)') { $hosts[$Matches[1]] = $Matches[2] }
-    if ($l -match '^\s*worker\.([^.]+)\.port\s*=\s*(\d+)')  { $ports[$Matches[1]] = $Matches[2] }
-}
-"===== JBoss AJP 연결 테스트 ====="
-foreach ($w in $hosts.Keys | Sort-Object) {
-    $p = $ports[$w]; if (-not $p) { $p = 8009 }
-    $ok = Test-NetConnection -ComputerName $hosts[$w] -Port $p -InformationLevel Quiet -WarningAction SilentlyContinue
-    "{0,-12} {1}:{2}  -> {3}" -f $w, $hosts[$w], $p, $(if ($ok) { '연결 OK' } else { '연결 실패' })
-}
-
-# 4. 라우팅 - JBoss(10.x) 로 가는 경로가 어느 NIC/게이트웨이로 잡히는지
-"===== IPv4 라우팅 테이블 ====="
-route print -4
-$first = ($hosts.Values | Select-Object -First 1)
-if ($first) {
-    "===== $first 로 가는 경로 ====="
-    Find-NetRoute -RemoteIPAddress $first -ErrorAction SilentlyContinue | Select-Object -Last 1 | Format-List InterfaceAlias, NextHop, DestinationPrefix
-    tracert -d -h 6 -w 1000 $first
+# 3. 출발지 IP 를 바꿔가며 JBoss AJP 포트 연결 시험 (어느 IP 로 나가야 되는지 확인)
+$targets = '10.227.30.111', '10.227.30.112'
+$srcs = Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias Service | ForEach-Object { $_.IPAddress }
+foreach ($t in $targets) {
+    foreach ($s in $srcs) {
+        $out = curl.exe -s -m 5 --interface $s "telnet://${t}:8209" 2>&1
+        $code = $LASTEXITCODE
+        # 28 = 시간 초과(연결 안 됨), 0/52/56 등 = TCP 연결은 됨
+        "{0,-15} -> {1}:8209  {2}" -f $s, $t, $(if ($code -eq 28 -or $code -eq 7) { "연결 실패 (curl $code)" } else { "TCP 연결 OK (curl $code)" })
+    }
 }
 
 try { Stop-Transcript | Out-Null } catch {}
