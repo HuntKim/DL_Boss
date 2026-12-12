@@ -77,4 +77,7 @@ nonymous/error_500.jsp]
 [Sat Dec 12 12:15:21.979 2026] [10004:11476] [debug] handle_notify_event::jk_isapi_plugin.c (2125): forward URI   : TOMCATURI0000000180000000:
 /partner/identity/anonymous/error_500.jsp
 
+
+
+기존 요청에서 500 에러는 발생하지 않았어, iis 교체하면서 발생하는 오류야.
 TotalSeconds : 1.0380386
