@@ -1,42 +1,42 @@
 # ==============================================================================
-# [18차] (다른 서버: visit.samsungsemi.com, 112.106.187.242:443)  500 오류 원인 확인
-#   관리자 PowerShell. 결과: C:\temp\chk18.txt -> git log 에 붙여 주세요
+# [19차] visit 서버(VISIT2, id 2) - 로그 위치 확인 + SNI 맞춰 로컬 호출로 500 상세 확인
+#   관리자 PowerShell. 결과: C:\temp\chk19.txt -> git log 에 붙여 주세요
 # ==============================================================================
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\chk18.txt -Force | Out-Null } catch {}
+try { Start-Transcript -Path C:\temp\chk19.txt -Force | Out-Null } catch {}
 $ac = "$env:windir\system32\inetsrv\appcmd.exe"
-Import-Module WebAdministration
+$hn = 'visit.samsungsemi.com'
 
-"===== 1. 사이트 / 바인딩 / 설치 모듈 ====="
-& $ac list site
-Get-WebGlobalModule | Where-Object Name -match 'Rewrite|ApplicationRequestRouting|Compression|Isapi' | Format-Table Name, Image -AutoSize
+"===== 1. VISIT2 로그 폴더 (C:\inetpub\logs\LogFiles 에 W3SVC2 가 없음) ====="
+$dir = (& $ac list site "VISIT2" /text:logFile.directory)
+$dir = [Environment]::ExpandEnvironmentVariables($dir)
+& $ac list site "VISIT2" /text:logFile.enabled
+"로그 폴더: $dir"
+Get-ChildItem $dir -Directory -EA 0 | ForEach-Object { "{0}  최근파일={1}" -f $_.Name, (Get-ChildItem $_.FullName -File | Sort LastWriteTime | Select -Last 1 | % { "$($_.Name) $($_.LastWriteTime)" }) }
 
-"===== 2. 500 응답 (모든 사이트 로그, 최근 것) ====="
+"===== 2. VISIT2 로그 5xx 최근 20건 ====="
 netsh http flush logbuffer | Out-Null
-Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC* -Directory | ForEach-Object {
-  $lf = Get-ChildItem $_.FullName -File | Sort-Object LastWriteTime | Select-Object -Last 1
-  if (-not $lf) { return }
-  $l = Get-Content $lf.FullName -Tail 20000 | Where-Object { $_ -notmatch '^#' }
-  "--- $($_.Name)  ($($lf.Name)) 상태코드 분포 ---"
-  $l | ForEach-Object { $f = $_ -split ' '; '{0} {1} {2}' -f $f[-6], $f[-5], $f[-4] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 10 Count, Name | Format-Table -AutoSize
-  "--- $($_.Name) 500 최근 20건 (UTC 시간 / URL / 상태.하위.win32 / ms) ---"
-  $l | Where-Object { ($_ -split ' ')[-6] -match '^5' } | Select-Object -Last 20 | ForEach-Object {
-    $f = $_ -split ' '; '{0} {1} {2} {3}?{4}  {5}.{6}.{7} {8}ms' -f $f[0], $f[1], $f[3], $f[4], $f[5], $f[-6], $f[-5], $f[-4], $f[-1] }
+$lf = Get-ChildItem "$dir\W3SVC2" -File -EA 0 | Sort LastWriteTime | Select -Last 1
+if ($lf) {
+  $l = Get-Content $lf.FullName -Tail 20000 | ? { $_ -notmatch '^#' }
+  $l | % { $f = $_ -split ' '; '{0} {1} {2}' -f $f[-6], $f[-5], $f[-4] } | Group-Object | Sort Count -Desc | Select -First 10 Count, Name | ft -AutoSize
+  $l | ? { ($_ -split ' ')[-6] -match '^5' } | Select -Last 20 | % { $f = $_ -split ' '; '{0} {1} {2}?{3}  {4}.{5}.{6} {7}ms' -f $f[1], $f[3], $f[4], $f[5], $f[-6], $f[-5], $f[-4], $f[-1] }
+} else { "W3SVC2 로그 파일 없음" }
+
+"===== 3. 로컬 호출 (SNI 이름 맞춤 --resolve) -> 상태코드 + 상세오류 ====="
+foreach ($p in '/', '/outvisit/request/RequestStatus', '/apisvc/api/v1/user/userInfo') {
+  "--- https $p ---"
+  $out = curl.exe -k -s -i --resolve "${hn}:443:127.0.0.1" "https://$hn$p" 2>&1
+  ($out | Select -First 1)
+  (($out -join ' ') -replace '<[^>]+>', ' ' -replace '\s{2,}', ' ') -replace '.*?(HTTP Error|오류 요약|Error Summary)', '$1' | % { $_.Substring(0, [Math]::Min(800, $_.Length)) }
 }
+"--- http / ---"
+curl.exe -s -i --resolve "${hn}:80:127.0.0.1" "http://$hn/" 2>&1 | Select -First 3
 
-"===== 3. 서버 자신에서 호출 -> 상세 오류(하위코드) 화면 확인 ====="
-#   ※ 아래 URL 을 브라우저에서 500 이 나는 주소로 바꿔서 실행 (경로만)
-$path = '/outvisit/request/RequestStatus'
-$r = curl.exe -k -s -H "Host: visit.samsungsemi.com" "https://127.0.0.1$path"
-($r -join "`n") -replace '<[^>]+>', ' ' -replace '\s{2,}', ' ' | Select-Object -First 1 | ForEach-Object { $_.Substring(0, [Math]::Min(1500, $_.Length)) }
-
-"===== 4. 프록시 / 압축 / 오류페이지 설정 ====="
-& $ac list config -section:system.webServer/proxy
-& $ac list config -section:system.webServer/urlCompression
-& $ac list config -section:system.webServer/httpErrors | Select-String 'errorMode|existingResponse'
-
-"===== 5. 응용 프로그램 이벤트 로그 (IIS/W3SVC/WAS 오류 최근 10) ====="
-Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; Level = 1, 2, 3; StartTime = (Get-Date).AddHours(-3) } -EA 0 |
-  Where-Object ProviderName -match 'IIS|W3SVC|WAS|ASP|Rewrite|ARR' | Select-Object -First 10 TimeCreated, ProviderName, Id, Message | Format-List
+"===== 4. URL Rewrite 규칙 (서버 전역 + 사이트) ====="
+& $ac list config -section:system.webServer/rewrite/globalRules
+& $ac list config "VISIT2" -section:system.webServer/rewrite/rules
+& $ac list config "VISIT2" -section:system.webServer/rewrite/outboundRules
+& $ac list config -section:webFarms
 
 try { Stop-Transcript | Out-Null } catch {}
