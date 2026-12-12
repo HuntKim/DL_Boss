@@ -1,24 +1,32 @@
 # ==============================================================================
-# [2차] 7777 포트 미응답 원인 확인 - 2019 서버 "관리자 PowerShell"에 붙여 넣기
-# 결과: C:\temp\port7777_check.txt  -> git 의 log 파일에 붙여 주세요
+# [3차] 403 원인 확인 - 2019 서버 "관리자 PowerShell"에 붙여 넣기
+# 결과: C:\temp\403_check.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-Start-Transcript -Path C:\temp\port7777_check.txt -Force
+Start-Transcript -Path C:\temp\403_check.txt -Force
 cd C:\Windows\System32\inetsrv
 
-# 1. 바인딩 IP(112.106.188.163)가 이 서버 NIC 에 실제로 있는지
-Get-NetIPAddress -AddressFamily IPv4 | Format-Table IPAddress, PrefixLength, InterfaceAlias -AutoSize
+# 1. IIS 로그 - 403 의 하위 코드(sc-substatus) 확인 (사이트 id 2 = W3SVC2)
+$lf = Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC2 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+"로그 파일: $($lf.FullName)"
+Get-Content $lf.FullName | Select-String '^#Fields'  | Select-Object -Last 1
+Get-Content $lf.FullName -Tail 20
 
-# 2. 사이트 / 앱 풀 상태
-.\appcmd.exe list site "PARTNER_JBOSS"
-.\appcmd.exe list apppool
+# 2. 오류 페이지 자체를 직접 호출 (ISAPI -> JBoss 로 넘어가는지)
+curl.exe -k -s -v -o NUL -H "Host: partner.samsungsemi.com" https://112.106.188.163:7777/partner/identity/anonymous/error_403.jsp 2>&1 | findstr /i "GET HTTP/1 Location Server"
 
-# 3. 7777 LISTEN 여부
-netstat -ano | findstr ":7777"
-netsh http show iplisten
+# 3. jakarta 가상 디렉터리 실행 권한 (Execute 가 있어야 isapi_redirect.dll 실행 가능)
+.\appcmd.exe list vdir /app.name:"PARTNER_JBOSS/"
+.\appcmd.exe list config "PARTNER_JBOSS/jakarta" -section:system.webServer/handlers | Select-Object -First 3
 
-# 4. 사이트 기동/바인딩 오류 이벤트 (최근 20건)
-Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WAS','Microsoft-Windows-HttpEvent'; StartTime=(Get-Date).AddHours(-12)} -MaxEvents 20 -ErrorAction SilentlyContinue |
-    Format-List TimeCreated, ProviderName, Id, Message
+# 4. ISAPI 허용 목록 / 필터
+.\appcmd.exe list config -section:system.webServer/security/isapiCgiRestriction
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/isapiFilters
+
+# 5. 403 오류 페이지 리디렉션 설정
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/httpErrors
+
+# 6. IP 제한
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/security/ipSecurity
 
 Stop-Transcript
