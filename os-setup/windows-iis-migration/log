@@ -80,4 +80,23 @@ nonymous/error_500.jsp]
 
 
 기존 요청에서 500 에러는 발생하지 않았어, iis 교체하면서 발생하는 오류야.
-TotalSeconds : 1.0380386
+
+
+===== 상태코드 분포 (status substatus win32) =====
+
+Count Name
+----- ----
+ 2942 302 0 2
+   44 302 0 64
+   14 0 0 64
+
+
+===== 500 응답 =====
+===== error_500.jsp 요청의 Referer 상위 10 =====
+
+[Sat Dec 12 12:16:11.622 2026] [10004:2200] [info] TerminateFilter::jk_isapi_plugin.c (2388): Jakarta/ISAPI/isapi_redirector/1.2.40 stopping
+[Sat Dec 12 12:22:06.155 2026] [10004:2200] [info] init_jk::jk_isapi_plugin.c (2694): Starting Jakarta/ISAPI/isapi_redirector/1.2.40
+[Sat Dec 12 12:22:06.374 2026] [10004:2200] [info] init_jk::jk_isapi_plugin.c (2892): Jakarta/ISAPI/isapi_redirector/1.2.40 initialized
+
+
+PS C:\Windows\System32\inetsrv>
