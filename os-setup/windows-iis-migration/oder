@@ -1,11 +1,19 @@
 # ==============================================================================
-# [3차] 403 원인 확인 - 2019 서버 "관리자 PowerShell"에 붙여 넣기
+# [3차] 403 해결 시도 + 원인 확인 - 2019 서버 "관리자 PowerShell"에 붙여 넣기
 # 결과: C:\temp\403_check.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
 New-Item -ItemType Directory C:\temp -Force | Out-Null
 Start-Transcript -Path C:\temp\403_check.txt -Force
 cd C:\Windows\System32\inetsrv
 
+# ---------- A. 해결 시도: jakarta 가상 디렉터리에 실행(Execute) 권한 부여 ----------
+.\appcmd.exe set config "PARTNER_JBOSS/jakarta" -section:system.webServer/handlers /accessPolicy:"Read, Script, Execute" /commit:apphost
+iisreset
+Start-Sleep -Seconds 5
+# 200 또는 JBoss 응답(302 Found 등)이면 해결 / 여전히 "302 Redirect" 면 아래 B 결과로 원인 확인
+curl.exe -k -s -v -o NUL -H "Host: partner.samsungsemi.com" https://112.106.188.163:7777/partner/identity/anonymous/error_403.jsp 2>&1 | findstr /i "GET HTTP/1 Location Server"
+
+# ---------- B. 원인 확인 ----------
 # 1. IIS 로그 - 403 의 하위 코드(sc-substatus) 확인 (사이트 id 2 = W3SVC2)
 $lf = Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC2 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
 "로그 파일: $($lf.FullName)"
