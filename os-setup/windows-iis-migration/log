@@ -52,3 +52,9 @@ PS C:\Windows\System32\inetsrv> curl.exe -k -s -v -o NUL -L --max-redirs 5 -H "H
 * Failed to connect to 112.106.188.163 port 7777 after 1020 ms: Could not connect to server
 PS C:\Windows\System32\inetsrv>
 
+
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/httpRedirect
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/rewrite/rules
+.\appcmd.exe list config "PARTNER_JBOSS" -section:system.webServer/isapiFilters
+
+이 항목들은 기존 서버랑 동일하게 나와
