@@ -117,3 +117,51 @@ Message      : WAS(Windows Process Activation Service)가 'ConfigurationSystem'�
                습니다.
 
 
+
+PS C:\Windows\System32\inetsrv> .\appcmd.exe start site "PARTNER_JBOSS"
+"PARTNER_JBOSS"을(를) 시작했습니다.
+PS C:\Windows\System32\inetsrv> .\appcmd.exe list site "PARTNER_JBOSS"
+SITE "PARTNER_JBOSS" (id:2,bindings:https/112.106.188.163:7777:,state:Started)
+PS C:\Windows\System32\inetsrv> netstat -ano | findstr ":7777"
+  TCP    0.0.0.0:7777           0.0.0.0:0              LISTENING       4
+  TCP    112.106.188.163:7777   172.21.0.136:18616     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:19390     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:19426     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:20023     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:20376     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:21161     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:21736     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:22172     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:22190     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:23325     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:23329     ESTABLISHED     4
+  TCP    [::]:7777              [::]:0                 LISTENING       4
+PS C:\Windows\System32\inetsrv> netstat -ano | findstr ":7777"
+  TCP    0.0.0.0:7777           0.0.0.0:0              LISTENING       4
+  TCP    112.106.188.163:7777   172.21.0.136:18616     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:18987     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:19426     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:19599     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:20023     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:20376     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:21161     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:21736     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:22172     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:22190     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:22665     ESTABLISHED     4
+  TCP    112.106.188.163:7777   172.21.0.136:22795     ESTABLISHED     4
+  TCP    [::]:7777              [::]:0                 LISTENING       4
+PS C:\Windows\System32\inetsrv> curl.exe -k -s -v -o null -H "Host: partner.samsungsemi.com" https://112.106.188.163:7777/ 2>&1 | findstr /i "HTTP/1 Location Server"
+* ALPN: curl offers http/1.1
+* ALPN: server accepted http/1.1
+* using HTTP/1.x
+> GET / HTTP/1.1
+< HTTP/1.1 302 Redirect
+< Location: https://partner.samsungsemi.com:7777/partner/identity/anonymous/error_403.jsp
+< Server:
+PS C:\Windows\System32\inetsrv>
+PS C:\Windows\System32\inetsrv>
+
+페이지가 403 으로 들어가면서 정상적으로 뜨지 않는 상황이야
+
+
