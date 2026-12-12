@@ -1,31 +1,55 @@
 # ==============================================================================
-# [7차] /jboss/isapi_redirect.dll 실행 단계 500 오류 상세 확인 - "관리자 PowerShell"
-# 결과: C:\temp\isapi_500_detail.txt  -> git 의 log 파일에 붙여 주세요
+# [8차] 500.19 (web.config 중복 항목) 수정 - "관리자 PowerShell"에 붙여 넣기
+# 원인: /jboss 가상 디렉터리가 사이트 루트와 같은 폴더(D:\jboss_connectors)라
+#       같은 web.config 가 두 번 적용되어 mimeMap(.jsp) 등이 "중복 추가" 오류
+# 조치: web.config 의 추가 항목 앞에 <remove> 를 넣어 두 번 읽혀도 오류가 안 나게 함
+#       (원본은 web.config.bak_<일시> 로 백업)
+# 결과: C:\temp\fix_500_19.txt  -> git 의 log 파일에 붙여 주세요
 # ==============================================================================
 New-Item -ItemType Directory C:\temp -Force | Out-Null
-try { Start-Transcript -Path C:\temp\isapi_500_detail.txt -Force | Out-Null } catch {}
+try { Start-Transcript -Path C:\temp\fix_500_19.txt -Force | Out-Null } catch {}
 cd C:\Windows\System32\inetsrv
 $site = 'PARTNER_JBOSS'
+$wc   = 'D:\jboss_connectors\web.config'
 $url  = 'https://112.106.188.163:7777/partner/identity/anonymous/loginPage.do?_frameF=true'
 
-# 1. 사이트 루트 web.config 내용 (가상 디렉터리 /jboss 도 같은 폴더라 중복 적용될 수 있음)
-"===== D:\jboss_connectors\web.config ====="
-Get-Content 'D:\jboss_connectors\web.config' -Encoding UTF8
+# 1. 백업
+$bak = "$wc.bak_$(Get-Date -Format yyyyMMddHHmmss)"
+Copy-Item $wc $bak
+"백업: $bak"
 
-# 2. 잠깐 "자세한 오류"로 바꿔서 500 의 정확한 원인(하위 코드, 오류 문구) 확인
-.\appcmd.exe set config "$site" -section:system.webServer/httpErrors /errorMode:Detailed /commit:apphost
-curl.exe -k -s -o C:\temp\err500.html -H "Host: partner.samsungsemi.com" $url
-"===== 자세한 오류 내용 ====="
-(Get-Content C:\temp\err500.html -Encoding UTF8 -Raw) -replace '<[^>]+>', ' ' -replace '\s{2,}', "`n" | Select-Object -First 1 | Out-String -Width 300
-# 원래대로 (Custom) 되돌림
-.\appcmd.exe set config "$site" -section:system.webServer/httpErrors /errorMode:Custom /commit:apphost
+# 2. 중복될 수 있는 항목 앞에 <remove> 삽입
+$x = New-Object System.Xml.XmlDocument
+$x.PreserveWhitespace = $true
+$x.Load($wc)
+$ws = $x.SelectSingleNode('/configuration/system.webServer')
+function Add-RemoveBefore($parent, $child, [string]$attr) {
+    $val = $child.GetAttribute($attr)
+    foreach ($r in $parent.SelectNodes('remove')) { if ($r.GetAttribute($attr) -eq $val) { return } }
+    $rm = $x.CreateElement('remove'); $rm.SetAttribute($attr, $val)
+    [void]$parent.InsertBefore($rm, $child)
+    "  <remove $attr=`"$val`"> 추가 ($($parent.Name))"
+}
+$sc = $ws.SelectSingleNode('staticContent')
+if ($sc) { foreach ($m in @($sc.SelectNodes('mimeMap'))) { Add-RemoveBefore $sc $m 'fileExtension' } }
+$ob = $ws.SelectSingleNode('rewrite/outboundRules')
+if ($ob) { foreach ($r in @($ob.SelectNodes('rule'))) { Add-RemoveBefore $ob $r 'name' } }
+$tf = $ws.SelectSingleNode('tracing/traceFailedRequests')
+if ($tf) { foreach ($a in @($tf.SelectNodes('add'))) { Add-RemoveBefore $tf $a 'path' } }
+$x.Save($wc)
+"===== 수정된 web.config (앞부분) ====="
+Get-Content $wc -Encoding UTF8 | Select-Object -First 12
 
-# 3. IIS 로그 버퍼를 바로 기록하고 마지막 10줄 (sc-status sc-substatus sc-win32-status)
-netsh http flush logbuffer | Out-Null
-$lf = Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC2 | Sort-Object LastWriteTime | Select-Object -Last 1
-Get-Content $lf.FullName -Tail 10
+# 3. 재시작 후 확인 (자세한 오류를 잠깐 켜서 아직 오류가 있으면 문구 확인)
+iisreset
+Start-Sleep -Seconds 5
+.\appcmd.exe set config "$site" -section:system.webServer/httpErrors /errorMode:Detailed /commit:apphost | Out-Null
+curl.exe -k -s -v -o C:\temp\after_fix.html -H "Host: partner.samsungsemi.com" $url 2>&1 | findstr /i "GET HTTP/1 Location Server"
+$body = (Get-Content C:\temp\after_fix.html -Encoding UTF8 -Raw) -replace '<[^>]+>', ' ' -replace '\s{2,}', "`n"
+if ($body -match '500\.19|구성 오류') { "===== 아직 구성 오류 있음 ====="; $body } else { "===== 응답 앞부분 ====="; $body.Substring(0, [Math]::Min(600, $body.Length)) }
+.\appcmd.exe set config "$site" -section:system.webServer/httpErrors /errorMode:Custom /commit:apphost | Out-Null
 
-# 4. /jboss 경로 처리기 설정
-.\appcmd.exe list config "$site/jboss" -section:system.webServer/handlers
+# 4. isapi 로그 마지막 15줄 (JBoss(lbworker) 연결 시도/결과)
+Get-Content 'D:\jboss_connectors\logs\isapi_redirect.log' -Tail 15
 
 try { Stop-Transcript | Out-Null } catch {}
