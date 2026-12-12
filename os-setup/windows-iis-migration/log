@@ -24,3 +24,151 @@ There is a problem with the resource you are looking for, and it cannot be displ
 2026-12-12 08:19:18 112.106.187.242 GET /fonts/NotoSansKR-Regular.9139661f.woff2 - 443 - 172.21.0.119 Mozilla/5.0+(Linux;+Android+10;+K)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/158.0.0.0+Mobile+Safari/537.36 https://visit.samsungsemi.com/outvisit/request/popup/SignPledgePopup?userId=CP0602564.id 304 0 0 223 913 15
 
 
+
+
+
+
+PS C:\Users\visitor>
+PS C:\Users\visitor> # ==============================================================================
+PS C:\Users\visitor> # [18차] (다른 서버: visit.samsungsemi.com, 112.106.187.242:443)  500 오류 원인 확인
+PS C:\Users\visitor> #   관리자 PowerShell. 결과: C:\temp\chk18.txt -> git log 에 붙여 주세요
+PS C:\Users\visitor> # ==============================================================================
+PS C:\Users\visitor> New-Item -ItemType Directory C:\temp -Force | Out-Null
+PS C:\Users\visitor> try { Start-Transcript -Path C:\temp\chk18.txt -Force | Out-Null } catch {}
+PS C:\Users\visitor> $ac = "$env:windir\system32\inetsrv\appcmd.exe"
+PS C:\Users\visitor> Import-Module WebAdministration
+PS C:\Users\visitor>
+PS C:\Users\visitor> "===== 1. 사이트 / 바인딩 / 설치 모듈 ====="
+===== 1. 사이트 / 바인딩 / 설치 모듈 =====
+PS C:\Users\visitor> & $ac list site
+SITE "VISIT2" (id:2,bindings:https/*:443:visit.samsungsemi.com,http/*:80:visit.samsungsemi.com,state:Started)
+PS C:\Users\visitor> Get-WebGlobalModule | Where-Object Name -match 'Rewrite|ApplicationRequestRouting|Compression|Isapi' | Format-Table Name, Image -AutoSize
+
+name                      image
+----                      -----
+StaticCompressionModule   %windir%\System32\inetsrv\compstat.dll
+RewriteModule             %SystemRoot%\system32\inetsrv\rewrite.dll
+ApplicationRequestRouting %ProgramFiles%\IIS\Application Request Routing\requestRouter.dll
+
+
+PS C:\Users\visitor>
+PS C:\Users\visitor> "===== 2. 500 응답 (모든 사이트 로그, 최근 것) ====="
+===== 2. 500 응답 (모든 사이트 로그, 최근 것) =====
+PS C:\Users\visitor> netsh http flush logbuffer | Out-Null
+PS C:\Users\visitor> Get-ChildItem C:\inetpub\logs\LogFiles\W3SVC* -Directory | ForEach-Object {
+>>   $lf = Get-ChildItem $_.FullName -File | Sort-Object LastWriteTime | Select-Object -Last 1
+>>   if (-not $lf) { return }
+>>   $l = Get-Content $lf.FullName -Tail 20000 | Where-Object { $_ -notmatch '^#' }
+>>   "--- $($_.Name)  ($($lf.Name)) 상태코드 분포 ---"
+>>   $l | ForEach-Object { $f = $_ -split ' '; '{0} {1} {2}' -f $f[-6], $f[-5], $f[-4] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 10 Count, Name | Format-Table -AutoSize
+>>   "--- $($_.Name) 500 최근 20건 (UTC 시간 / URL / 상태.하위.win32 / ms) ---"
+>>   $l | Where-Object { ($_ -split ' ')[-6] -match '^5' } | Select-Object -Last 20 | ForEach-Object {
+>>     $f = $_ -split ' '; '{0} {1} {2} {3}?{4}  {5}.{6}.{7} {8}ms' -f $f[0], $f[1], $f[3], $f[4], $f[5], $f[-6], $f[-5], $f[-4], $f[-1] }
+>> }
+--- W3SVC1  (u_ex261212.log) 상태코드 분포 ---
+
+Count Name
+----- ----
+   15 200 0 0
+    3 404 0 2
+
+
+--- W3SVC1 500 최근 20건 (UTC 시간 / URL / 상태.하위.win32 / ms) ---
+PS C:\Users\visitor>
+PS C:\Users\visitor> "===== 3. 서버 자신에서 호출 -> 상세 오류(하위코드) 화면 확인 ====="
+===== 3. 서버 자신에서 호출 -> 상세 오류(하위코드) 화면 확인 =====
+PS C:\Users\visitor> #   ※ 아래 URL 을 브라우저에서 500 이 나는 주소로 바꿔서 실행 (경로만)
+PS C:\Users\visitor> $path = '/outvisit/request/RequestStatus'
+PS C:\Users\visitor> $r = curl.exe -k -s -H "Host: visit.samsungsemi.com" "https://127.0.0.1$path"
+PS C:\Users\visitor> ($r -join "`n") -replace '<[^>]+>', ' ' -replace '\s{2,}', ' ' | Select-Object -First 1 | ForEach-Object { $_.Substring(0, [Math]::Min(1500, $_.Length)) }
+
+PS C:\Users\visitor>
+PS C:\Users\visitor> "===== 4. 프록시 / 압축 / 오류페이지 설정 ====="
+===== 4. 프록시 / 압축 / 오류페이지 설정 =====
+PS C:\Users\visitor> & $ac list config -section:system.webServer/proxy
+<system.webServer>
+  <proxy enabled="true">
+    <cache />
+  </proxy>
+</system.webServer>
+PS C:\Users\visitor> & $ac list config -section:system.webServer/urlCompression
+<system.webServer>
+  <urlCompression />
+</system.webServer>
+PS C:\Users\visitor> & $ac list config -section:system.webServer/httpErrors | Select-String 'errorMode|existingResponse'
+PS C:\Users\visitor>
+PS C:\Users\visitor> "===== 5. 응용 프로그램 이벤트 로그 (IIS/W3SVC/WAS 오류 최근 10) ====="
+===== 5. 응용 프로그램 이벤트 로그 (IIS/W3SVC/WAS 오류 최근 10) =====
+PS C:\Users\visitor> Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; Level = 1, 2, 3; StartTime = (Get-Date).AddHours(-3) } -EA 0 |
+>>   Where-Object ProviderName -match 'IIS|W3SVC|WAS|ASP|Rewrite|ARR' | Select-Object -First 10 TimeCreated, ProviderName, Id, Message | Format-List
+
+
+TimeCreated  : 2026-12-12 오후 5:24:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000009'을(를) 삭
+               제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면 이 디
+               렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:24:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000009\schema'을
+               (를) 삭제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면
+                이 디렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:24:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000008'을(를) 삭
+               제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면 이 디
+               렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:22:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000008'을(를) 삭
+               제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면 이 디
+               렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:22:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000008\schema'을
+               (를) 삭제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면
+                이 디렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:22:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000007'을(를) 삭
+               제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면 이 디
+               렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:16:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000007'을(를) 삭
+               제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면 이 디
+               렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:16:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000007\schema'을
+               (를) 삭제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면
+                이 디렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:16:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000006'을(를) 삭
+               제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면 이 디
+               렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
+
+TimeCreated  : 2026-12-12 오후 5:10:32
+ProviderName : Microsoft-Windows-IIS-APPHOSTSVC
+Id           : 9009
+Message      : 응용 프로그램 호스트 도우미 서비스에서 기록 디렉터리 'C:\inetpub\history\CFGHISTORY_0000000006'을(를) 삭
+               제하는 동안 오류가 발생했습니다. 이 디렉터리를 건너뛰고 무시합니다. 나중에 서비스를 다시 시작하면 이 디
+               렉터리를 삭제해야 할 수도 있습니다. 데이터 필드에 오류 번호가 있습니다.
